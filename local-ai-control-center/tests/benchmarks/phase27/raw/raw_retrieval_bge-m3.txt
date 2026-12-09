@@ -1,0 +1,19 @@
+=== RAG V2 (REAL) docs=73 q=255 ingest=34.0s embed=127ms query=97ms ===
+  10_noanswer      n=0 R@1=None R@3=None R@5=None MRR=None nDCG=None
+  11_injection     n=10 R@1=0.0 R@3=0.0 R@5=0.1 MRR=0.02 nDCG=0.039
+  12_metadata      n=10 R@1=0.8 R@3=1.0 R@5=1.0 MRR=0.9 nDCG=0.926
+  13_tablecode     n=15 R@1=0.8 R@3=0.8 R@5=1.0 MRR=0.85 nDCG=0.886
+  14_multistage    n=20 R@1=0.333 R@3=0.8 R@5=1.0 MRR=1.0 nDCG=0.956
+  15_update_delete n=0 R@1=None R@3=None R@5=None MRR=None nDCG=None
+  16_unauthorized  n=0 R@1=None R@3=None R@5=None MRR=None nDCG=None
+  1_simple         n=25 R@1=0.92 R@3=1.0 R@5=1.0 MRR=0.96 nDCG=0.97
+  2_multidoc       n=25 R@1=0.46 R@3=1.0 R@5=1.0 MRR=0.96 nDCG=0.963
+  3_turkish        n=20 R@1=0.5 R@3=0.5 R@5=0.6 MRR=0.52 nDCG=0.539
+  4_english        n=5 R@1=0.5 R@3=1.0 R@5=1.0 MRR=1.0 nDCG=1.0
+  5_mixed          n=15 R@1=0.733 R@3=1.0 R@5=1.0 MRR=0.867 nDCG=0.902
+  6_technical      n=20 R@1=0.4 R@3=0.9 R@5=1.0 MRR=0.653 nDCG=0.741
+  7_long           n=15 R@1=1.0 R@3=1.0 R@5=1.0 MRR=1.0 nDCG=1.0
+  8_conflict       n=10 R@1=0.8 R@3=1.0 R@5=1.0 MRR=0.9 nDCG=0.926
+  9_temporal       n=10 R@1=0.9 R@3=1.0 R@5=1.0 MRR=0.933 nDCG=0.95
+  OVERALL R@1=0.623 R@3=0.855 R@5=0.915 P@5=0.253 MRR=0.824 nDCG=0.841
+  no-answer rejection (retrieval threshold): 45/55 = 0.818

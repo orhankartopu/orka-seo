@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "real": true,
+    "model": "qwen2.5:3b",
+    "embed": "nomic-embed-text",
+    "sla_s": 120.0,
+    "services": "down",
+    "ts": "2026-11-20 00:25"
+  },
+  "embedding_ms": {
+    "p50": 32,
+    "p95": 80,
+    "mean": 40
+  },
+  "retrieval_ms": {
+    "p50": 51,
+    "p95": 60
+  },
+  "synthesis_cold_start_s": 8.2,
+  "concurrency": {
+    "c1": {
+      "n": 1,
+      "wall_s": 3.8,
+      "latency_p50_s": 3.8,
+      "latency_p95_s": 3.8,
+      "latency_max_s": 3.8,
+      "latency_mean_s": 3.8,
+      "errors": 0,
+      "error_types": [],
+      "timeouts_ge_sla": 0,
+      "free_ram_gb_before": 0.83,
+      "free_ram_gb_during": 0.82
+    },
+    "c5": {
+      "n": 5,
+      "wall_s": 27.0,
+      "latency_p50_s": 19.39,
+      "latency_p95_s": 26.95,
+      "latency_max_s": 26.9,
+      "latency_mean_s": 16.2,
+      "errors": 0,
+      "error_types": [],
+      "timeouts_ge_sla": 0,
+      "free_ram_gb_before": 0.82,
+      "free_ram_gb_during": 0.85
+    },
+    "c10": {
+      "n": 10,
+      "wall_s": 54.5,
+      "latency_p50_s": 33.44,
+      "latency_p95_s": 54.51,
+      "latency_max_s": 54.5,
+      "latency_mean_s": 32.0,
+      "errors": 0,
+      "error_types": [],
+      "timeouts_ge_sla": 0,
+      "free_ram_gb_before": 0.85,
+      "free_ram_gb_during": 0.85
+    }
+  },
+  "queue_overhead_s_c10_vs_c1": 28.2
+}

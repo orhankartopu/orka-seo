@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "candidate_id": "ae8800d1bcb7",
+  "source_commit": "31efebc248345fdfa8902ae8431490bdd63b1aa7",
+  "parent_version": null,
+  "files": [
+    {
+      "path": "app/modules/keyword_density.py",
+      "operation": "create",
+      "hash": "029eca2e98bfdbb8d1d16ad27ef1b47fe06d949fe6fd2dde5628e0381afbc7c0",
+      "size": 120
+    }
+  ],
+  "database_migrations": 25,
+  "validation": {
+    "id": "a922ff07dc29",
+    "status": "VALIDATION_BLOCKED",
+    "result_class": "BLOCKED"
+  },
+  "security_findings": [],
+  "benchmark_summary": "NOT_MEASURED (güvenli sandbox yok — dinamik ölçüm yapılmadı)",
+  "build": {
+    "schema_version": 25,
+    "builder": "version_manager"
+  }
+}

@@ -1,0 +1,462 @@
+{
+  "mode": "baseline",
+  "n_intent": 42,
+  "intent_all": {
+    "accuracy": 0.286,
+    "macro_f1": 0.205,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 0.538,
+        "f1": 0.7,
+        "n": 13
+      },
+      "navigational": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 6
+      },
+      "commercial_investigation": {
+        "p": 0.5,
+        "r": 0.333,
+        "f1": 0.4,
+        "n": 9
+      },
+      "transactional": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 6
+      },
+      "local": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 6
+      },
+      "mixed": {
+        "p": 0.069,
+        "r": 1.0,
+        "f1": 0.129,
+        "n": 2
+      }
+    },
+    "confusion": {
+      "informational": {
+        "informational": 7,
+        "mixed": 6,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "commercial_investigation": {
+        "mixed": 6,
+        "commercial_investigation": 3,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "transactional": {
+        "commercial_investigation": 3,
+        "mixed": 3,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "navigational": {
+        "mixed": 6,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "local": {
+        "mixed": 6,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "mixed": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      }
+    },
+    "n": 42
+  },
+  "intent_tr": {
+    "accuracy": 0.414,
+    "macro_f1": 0.266,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 0.778,
+        "f1": 0.875,
+        "n": 9
+      },
+      "navigational": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 4
+      },
+      "commercial_investigation": {
+        "p": 0.5,
+        "r": 0.5,
+        "f1": 0.5,
+        "n": 6
+      },
+      "transactional": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 4
+      },
+      "local": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 4
+      },
+      "mixed": {
+        "p": 0.125,
+        "r": 1.0,
+        "f1": 0.222,
+        "n": 2
+      }
+    },
+    "confusion": {
+      "informational": {
+        "informational": 7,
+        "mixed": 2,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "commercial_investigation": {
+        "mixed": 3,
+        "commercial_investigation": 3,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "transactional": {
+        "commercial_investigation": 3,
+        "mixed": 1,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "navigational": {
+        "mixed": 4,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "local": {
+        "mixed": 4,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "mixed": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      }
+    },
+    "n": 29
+  },
+  "intent_en": {
+    "accuracy": 0.0,
+    "macro_f1": 0.0,
+    "per_label": {
+      "informational": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 4
+      },
+      "navigational": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 2
+      },
+      "commercial_investigation": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 3
+      },
+      "transactional": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 2
+      },
+      "local": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 2
+      },
+      "mixed": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 0
+      }
+    },
+    "confusion": {
+      "informational": {
+        "mixed": 4,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "commercial_investigation": {
+        "mixed": 3,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "transactional": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "navigational": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "local": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "mixed": {
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      }
+    },
+    "n": 13
+  },
+  "intent_heldout": {
+    "accuracy": 0.214,
+    "macro_f1": 0.2,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 0.5,
+        "f1": 0.667,
+        "n": 4
+      },
+      "navigational": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 1
+      },
+      "commercial_investigation": {
+        "p": 0.5,
+        "r": 0.25,
+        "f1": 0.333,
+        "n": 4
+      },
+      "transactional": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 3
+      },
+      "local": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 2
+      },
+      "mixed": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 0
+      }
+    },
+    "confusion": {
+      "transactional": {
+        "commercial_investigation": 1,
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "commercial_investigation": {
+        "commercial_investigation": 1,
+        "mixed": 3,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "navigational": {
+        "mixed": 1,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "local": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "informational": {
+        "informational": 2,
+        "mixed": 2,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "mixed": {
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      }
+    },
+    "n": 14
+  },
+  "intent_heldout_misses": [
+    {
+      "q": "backlink satin almak",
+      "gold": "transactional",
+      "pred": "commercial_investigation"
+    },
+    {
+      "q": "wix mi wordpress mi",
+      "gold": "commercial_investigation",
+      "pred": "mixed"
+    },
+    {
+      "q": "gmail giris",
+      "gold": "navigational",
+      "pred": "mixed"
+    },
+    {
+      "q": "bursa web tasarim",
+      "gold": "local",
+      "pred": "mixed"
+    },
+    {
+      "q": "en ucuz vpn",
+      "gold": "commercial_investigation",
+      "pred": "mixed"
+    },
+    {
+      "q": "sitemap olusturma",
+      "gold": "informational",
+      "pred": "mixed"
+    },
+    {
+      "q": "ahrefs indir",
+      "gold": "transactional",
+      "pred": "mixed"
+    },
+    {
+      "q": "what is schema markup",
+      "gold": "informational",
+      "pred": "mixed"
+    },
+    {
+      "q": "cheap seo services",
+      "gold": "commercial_investigation",
+      "pred": "mixed"
+    },
+    {
+      "q": "semrush free trial",
+      "gold": "transactional",
+      "pred": "mixed"
+    },
+    {
+      "q": "digital marketing agency london",
+      "gold": "local",
+      "pred": "mixed"
+    }
+  ],
+  "clustering": {
+    "pairwise_precision": 0.0,
+    "pairwise_recall": 0.0,
+    "pairwise_f1": 0.0,
+    "purity": 0.714,
+    "n": 42,
+    "pred_cluster_count": 30,
+    "gold_cluster_count": 35
+  },
+  "cannibalization": {
+    "exact_accuracy": 0.5,
+    "n": 4,
+    "precision": 0.667,
+    "recall": 1.0,
+    "false_positive_rate": 0.25,
+    "insufficient_data_detection": "0/1",
+    "preds": [
+      "HIGH",
+      "HIGH",
+      "LOW",
+      "HIGH"
+    ],
+    "gold": [
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INSUFFICIENT_DATA"
+    ]
+  }
+}

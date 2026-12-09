@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.oracle.seo</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/orhan/ai/ai-seo-analyzer/run-lan.sh</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/orhan/ai/ai-seo-analyzer</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>ORACLE_DATA_MODE</key>
+        <string>real</string>
+        <key>SEO_PORT</key>
+        <string>8100</string>
+    </dict>
+
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>Crashed</key><true/>
+    </dict>
+    <key>ThrottleInterval</key><integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/orhan/Library/Logs/OracleOne/seo.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/orhan/Library/Logs/OracleOne/seo.err.log</string>
+
+    <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>

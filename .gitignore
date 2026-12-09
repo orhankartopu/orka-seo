@@ -1,0 +1,21 @@
+# ortam / bağımlılık
+.venv/
+__pycache__/
+*.pyc
+.dart_tool/
+build/
+.DS_Store
+# Flutter/Android/iOS üretilen yerel dosyalar
+**/local.properties
+**/.gradle/
+**/Generated.xcconfig
+**/flutter_export_environment.sh
+# sır / yerel veri / log (ASLA commit etme)
+*.env
+!.env.example
+*.db
+*.sqlite3
+*.log
+**/data/*.db
+**/data/raw/
+backups/

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI SEO Analyzer</title>
+<link rel="stylesheet" href="/static/seo.css?v=w9">
+</head><body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot">S</span> AI SEO Analyzer</div>
+      <select class="domain-sel" id="domain"><option>…</option></select>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="group">Analiz</div>
+      <a data-v="overview" class="active">Overview</a>
+      <a data-v="ecosystem">Ecosystem 2.0</a>
+      <a data-v="geo">GEO Görünürlük</a>
+      <a data-v="opportunities">Opportunity Queue<span class="count" id="nc-opp"></span></a>
+      <a data-v="review">Review Center<span class="count" id="nc-review"></span></a>
+      <a data-v="growthval">Growth Validation</a>
+      <a data-v="explab">Experiment Lab</a>
+      <a data-v="oppoutcomes">Opportunity Outcomes</a>
+      <a data-v="aiquality">AI Decision Quality</a>
+      <a data-v="contentintel">Content Intelligence</a>
+      <a data-v="modeleval">Local Model Eval</a>
+      <a data-v="growthcycle">Growth Cycle</a>
+      <a data-v="evlearning">Evidence Learning</a>
+      <a data-v="wfcenter">Workflow Center<span class="count" id="nc-wf"></span></a>
+      <a data-v="health">Operations &amp; Health</a>
+      <a data-v="backups">Backup &amp; Recovery</a>
+      <a data-v="audit">Audit Trail</a>
+      <a data-v="search">Unified Search</a>
+      <a data-v="operations">SEO Operations</a>
+      <a data-v="search">Search Performance</a>
+      <a data-v="urls">URL Intelligence</a>
+      <a data-v="keywords">Keyword Intelligence</a>
+      <a data-v="clusters">Keyword Clusters</a>
+      <a data-v="cannibalization">Cannibalization</a>
+      <a data-v="content_studio">Content Studio</a>
+      <a data-v="content_library">Content Library</a>
+      <a data-v="cperf">Content Performance</a>
+      <a data-v="technical">Technical SEO<span class="count" id="nc-tech"></span></a>
+      <a data-v="competitors">Competitors</a>
+      <div class="group">AI & Execution</div>
+      <a data-v="agents">AI Agents</a>
+      <a data-v="workflow">AI Workflow</a>
+      <a data-v="strategy">SEO Strategy<span class="count" id="nc-strat"></span></a>
+      <a data-v="learning">Strategy Learning</a>
+      <a data-v="execution">Execution Center<span class="count" id="nc-exec"></span></a>
+      <a data-v="experiments">Experiment Analytics</a>
+      <a data-v="growth">Growth Intelligence</a>
+      <div class="group">Araçlar</div>
+      <a data-v="site">Site Intelligence</a>
+      <a data-v="crawl_manager">Crawl Manager</a>
+      <a data-v="crawl_compare">Crawl Comparison</a>
+      <a data-v="reports">Site-wide Reports</a>
+      <a data-v="architecture">Site Architecture</a>
+      <a data-v="crawl_history">Crawl History</a>
+      <a data-v="crawler">Site Crawler</a>
+      <a data-v="sitemap">Sitemap Explorer</a>
+      <a data-v="links">Internal Link Analyzer</a>
+      <a data-v="imports">Import Manager</a>
+      <div class="group">Sistem</div>
+      <a data-v="notifications">Notifications<span class="count" id="nc-notif"></span></a>
+      <a data-v="monitoring">Monitoring</a>
+      <a data-v="automation">Automation</a>
+      <a data-v="rules">Rule Builder</a>
+      <a data-v="dataquality">Data Quality</a>
+      <a data-v="bridge">Cross-Project</a>
+      <a data-v="content">Content Intelligence</a>
+      <a data-v="model">AI Model</a>
+      <a data-v="activity">Agent Activity</a>
+      <a data-v="settings">Settings</a>
+    </nav>
+  </aside>
+
+  <section class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumb"><b>SEO</b> / <span id="crumb">Overview</span></div>
+        <h1 id="ptitle">Overview</h1>
+      </div>
+      <div class="spacer"></div>
+      <div class="updated" id="updated"></div>
+      <div id="pageactions" class="row"></div>
+    </header>
+    <div class="content" id="content"><div class="skeleton" style="height:80px"></div></div>
+  </section>
+
+  <aside class="ai-panel" id="aipanel">
+    <div class="ai-hd"><span class="dot">✦</span><b>AI Analiz</b>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn sm" onclick="App.runAI()" id="ai-run">Analiz et</button></div>
+    <div class="ai-body" id="aibody">
+      <div class="ai-sec"><div class="t">Durum</div><div class="dim" id="ai-status">Bir modül aç; bağlama göre analiz burada çıkar.</div></div>
+    </div>
+  </aside>
+</div>
+
+<button class="btn sm ai-toggle" id="aitoggle" onclick="App.toggleAI()" title="AI panelini aç/kapat">✦</button>
+<div class="detail-drawer" id="drawer"></div>
+
+<script src="/static/seo.js?v=w9"></script>
+</body></html>

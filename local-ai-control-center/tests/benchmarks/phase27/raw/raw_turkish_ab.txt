@@ -1,0 +1,8 @@
+=== TÜRKÇE A/B (nomic sabit, tek embedding geçişi) ===
+variant                              TR_R@5  OVERALL_R@5
+baseline (kw.lower, 0.75)               0.0          0.0
+tr-norm kw, 0.75                        0.0          0.0
+tr-norm+stem kw, 0.75                   0.0          0.0
+tr-norm kw, 0.65                        0.0          0.0
+tr-norm+stem kw, 0.60                   0.0          0.0
+tr-norm+stem kw, 0.50                   0.0          0.0

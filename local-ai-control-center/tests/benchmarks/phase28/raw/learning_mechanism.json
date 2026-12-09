@@ -1,0 +1,51 @@
+{
+  "seeded": true,
+  "real_user_feedback": false,
+  "note": "Tüm veri SENTETİK; gerçek öğrenme kanıtı DEĞİL.",
+  "checks": {
+    "1_record_episode": {
+      "recorded": 6,
+      "stored": 6,
+      "pass": true
+    },
+    "3_recall_episode": {
+      "recalled": true,
+      "pass": true
+    },
+    "2_feedback_validation": {
+      "lessons_formed": 1,
+      "min_sample_gate": 3,
+      "validated_ok": true,
+      "pass": true
+    },
+    "5A_no_experience_baseline": {
+      "selected": "DETERMINISTIC_FIRST",
+      "source": "deterministic_baseline",
+      "pass": true
+    },
+    "5B_with_experience_adapts": {
+      "selected": "EVIDENCE_FIRST",
+      "source": "historical_adaptation",
+      "changed_vs_A": true,
+      "pass": true
+    },
+    "6a_insufficient_sample_blocked": {
+      "n": 3,
+      "selected": "DETERMINISTIC_FIRST",
+      "source": "deterministic_baseline",
+      "pass": true
+    },
+    "6b_wrong_category_ignored": {
+      "seeded_category": "strategic",
+      "query_category": "analytical",
+      "source": "deterministic_baseline",
+      "pass": true
+    },
+    "6c_poor_experience_not_adopted": {
+      "outcome_seeded": "FAILURE",
+      "source": "deterministic_baseline",
+      "pass": true
+    }
+  },
+  "ALL_MECHANISM_CHECKS_PASS": true
+}

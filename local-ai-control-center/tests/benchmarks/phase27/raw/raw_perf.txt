@@ -1,0 +1,8 @@
+=== PHASE27 (C) PERFORMANS (REAL, M3 16GB, servisler kapalı) ===
+  embedding_ms {'p50': 32, 'p95': 80, 'mean': 40}
+  retrieval_ms {'p50': 51, 'p95': 60}
+  synthesis_cold_start_s 8.2
+  c1: p50=3.8s p95=3.8s max=3.8s err=0 timeout>=120s=0 ram_free=0.82GB wall=3.8s
+  c5: p50=19.39s p95=26.95s max=26.9s err=0 timeout>=120s=0 ram_free=0.85GB wall=27.0s
+  c10: p50=33.44s p95=54.51s max=54.5s err=0 timeout>=120s=0 ram_free=0.85GB wall=54.5s
+  queue_overhead c10-c1 mean: 28.2s

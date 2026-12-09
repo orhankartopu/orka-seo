@@ -1,0 +1,432 @@
+{
+  "mode": "new",
+  "n_intent": 42,
+  "intent_all": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 13
+      },
+      "navigational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 6
+      },
+      "commercial_investigation": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 9
+      },
+      "transactional": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 6
+      },
+      "local": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 6
+      },
+      "mixed": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      }
+    },
+    "confusion": {
+      "informational": {
+        "informational": 13,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "commercial_investigation": {
+        "commercial_investigation": 9,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "transactional": {
+        "transactional": 6,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "navigational": {
+        "navigational": 6,
+        "informational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "local": {
+        "local": 6,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "mixed": 0
+      },
+      "mixed": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      }
+    },
+    "n": 42
+  },
+  "intent_tr": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 9
+      },
+      "navigational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 4
+      },
+      "commercial_investigation": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 6
+      },
+      "transactional": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 4
+      },
+      "local": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 4
+      },
+      "mixed": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      }
+    },
+    "confusion": {
+      "informational": {
+        "informational": 9,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "commercial_investigation": {
+        "commercial_investigation": 6,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "transactional": {
+        "transactional": 4,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "navigational": {
+        "navigational": 4,
+        "informational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "local": {
+        "local": 4,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "mixed": 0
+      },
+      "mixed": {
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      }
+    },
+    "n": 29
+  },
+  "intent_en": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 4
+      },
+      "navigational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      },
+      "commercial_investigation": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 3
+      },
+      "transactional": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      },
+      "local": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      },
+      "mixed": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 0
+      }
+    },
+    "confusion": {
+      "informational": {
+        "informational": 4,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "commercial_investigation": {
+        "commercial_investigation": 3,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "transactional": {
+        "transactional": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "navigational": {
+        "navigational": 2,
+        "informational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "local": {
+        "local": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "mixed": 0
+      },
+      "mixed": {
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      }
+    },
+    "n": 13
+  },
+  "intent_heldout": {
+    "accuracy": 0.643,
+    "macro_f1": 0.805,
+    "per_label": {
+      "informational": {
+        "p": 1.0,
+        "r": 0.75,
+        "f1": 0.857,
+        "n": 4
+      },
+      "navigational": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 1
+      },
+      "commercial_investigation": {
+        "p": 1.0,
+        "r": 0.5,
+        "f1": 0.667,
+        "n": 4
+      },
+      "transactional": {
+        "p": 1.0,
+        "r": 0.333,
+        "f1": 0.5,
+        "n": 3
+      },
+      "local": {
+        "p": 1.0,
+        "r": 1.0,
+        "f1": 1.0,
+        "n": 2
+      },
+      "mixed": {
+        "p": 0.0,
+        "r": 0.0,
+        "f1": 0.0,
+        "n": 0
+      }
+    },
+    "confusion": {
+      "transactional": {
+        "transactional": 1,
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "local": 0
+      },
+      "commercial_investigation": {
+        "commercial_investigation": 2,
+        "mixed": 2,
+        "informational": 0,
+        "navigational": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "navigational": {
+        "navigational": 1,
+        "informational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      },
+      "local": {
+        "local": 2,
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "mixed": 0
+      },
+      "informational": {
+        "informational": 3,
+        "mixed": 1,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0
+      },
+      "mixed": {
+        "informational": 0,
+        "navigational": 0,
+        "commercial_investigation": 0,
+        "transactional": 0,
+        "local": 0,
+        "mixed": 0
+      }
+    },
+    "n": 14
+  },
+  "intent_heldout_misses": [
+    {
+      "q": "en ucuz vpn",
+      "gold": "commercial_investigation",
+      "pred": "mixed"
+    },
+    {
+      "q": "sitemap olusturma",
+      "gold": "informational",
+      "pred": "mixed"
+    },
+    {
+      "q": "ahrefs indir",
+      "gold": "transactional",
+      "pred": "mixed"
+    },
+    {
+      "q": "cheap seo services",
+      "gold": "commercial_investigation",
+      "pred": "mixed"
+    },
+    {
+      "q": "semrush free trial",
+      "gold": "transactional",
+      "pred": "mixed"
+    }
+  ],
+  "clustering": {
+    "pairwise_precision": 0.2,
+    "pairwise_recall": 0.444,
+    "pairwise_f1": 0.276,
+    "purity": 0.762,
+    "n": 42,
+    "pred_cluster_count": 29,
+    "gold_cluster_count": 35
+  },
+  "cannibalization": {
+    "exact_accuracy": 1.0,
+    "n": 4,
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_positive_rate": 0.0,
+    "insufficient_data_detection": "1/1",
+    "preds": [
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INSUFFICIENT_DATA"
+    ],
+    "gold": [
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INSUFFICIENT_DATA"
+    ]
+  }
+}

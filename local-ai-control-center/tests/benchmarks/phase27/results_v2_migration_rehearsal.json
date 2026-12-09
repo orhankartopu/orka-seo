@@ -1,0 +1,74 @@
+{
+  "backup_source": "/Users/orhan/ai/local-ai-control-center/data/backups_phase27_migration/20261119T214702Z/lacc.db",
+  "ts": "2026-11-20 00:48",
+  "step1_source_nomic_provenance": {
+    "documents": 1,
+    "embed_models": [
+      null
+    ],
+    "chunks": 1,
+    "missing_embeddings": 0,
+    "embedding_dims": [
+      "768"
+    ]
+  },
+  "work_before_reembed": {
+    "documents": 1,
+    "embed_models": [
+      null
+    ],
+    "chunks": 1,
+    "missing_embeddings": 0,
+    "embedding_dims": [
+      "768"
+    ]
+  },
+  "step2_reembed_result": {
+    "reembedded_chunks": 1,
+    "model": "bge-m3"
+  },
+  "step2_reembed_seconds": 2.5,
+  "step2_work_after_reembed": {
+    "documents": 1,
+    "embed_models": [
+      "bge-m3"
+    ],
+    "chunks": 1,
+    "missing_embeddings": 0,
+    "embedding_dims": [
+      "1024"
+    ]
+  },
+  "step3_original_untouched": {
+    "documents": 1,
+    "embed_models": [
+      null
+    ],
+    "chunks": 1,
+    "missing_embeddings": 0,
+    "embedding_dims": [
+      "768"
+    ]
+  },
+  "step4_rollback_provenance": {
+    "documents": 1,
+    "embed_models": [
+      null
+    ],
+    "chunks": 1,
+    "missing_embeddings": 0,
+    "embedding_dims": [
+      "768"
+    ]
+  },
+  "CHECKS": {
+    "doc_count_preserved": true,
+    "chunk_count_preserved": true,
+    "no_missing_after_reembed": true,
+    "model_switched_to_bge": true,
+    "dims_changed_768_to_1024": true,
+    "original_still_nomic": true,
+    "rollback_back_to_768": true
+  },
+  "ALL_PASS": true
+}

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI Control Center</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">Local AI<br>Control Center<small id="active-model">model…</small></div>
+    <nav class="nav" id="nav">
+      <a data-view="dashboard" class="active"><span class="ico">▣</span> Dashboard</a>
+      <a data-view="chat"><span class="ico">✎</span> AI Chat</a>
+      <a data-view="conversations"><span class="ico">☰</span> Conversations</a>
+      <a data-view="agents"><span class="ico">⚙</span> Agents</a>
+      <a data-view="tools"><span class="ico">🛠</span> Tools</a>
+      <a data-view="models"><span class="ico">◈</span> Models</a>
+      <a data-view="tasks"><span class="ico">✓</span> Tasks</a>
+      <a data-view="knowledge"><span class="ico">📚</span> Knowledge (RAG)</a>
+      <a data-view="history"><span class="ico">⏱</span> Execution History</a>
+      <a data-view="settings"><span class="ico">⚑</span> Settings</a>
+    </nav>
+  </aside>
+  <main class="main">
+
+    <section id="view-dashboard" class="view">
+      <h1>Dashboard</h1>
+      <p class="sub">Yerel AI sistemi genel durumu.</p>
+      <div class="grid" id="dash-stats"></div>
+      <div class="card"><div class="flex-between"><b>Son görevler</b><button class="sm ghost" onclick="App.load('dashboard')">Yenile</button></div>
+        <div id="dash-tasks"></div></div>
+    </section>
+
+    <section id="view-chat" class="view hide">
+      <h1>AI Chat</h1>
+      <p class="sub">Aktif konuşma: <span id="chat-conv" class="mono">(yok — yeni başlat)</span>
+        <button class="sm ghost" onclick="App.newChat()">Yeni konuşma</button></p>
+      <div class="card"><div class="chat-box" id="chat-box"></div></div>
+      <div class="row">
+        <textarea id="chat-input" rows="2" placeholder="Mesaj yaz…"></textarea>
+        <button onclick="App.sendChat()">Gönder</button>
+      </div>
+    </section>
+
+    <section id="view-conversations" class="view hide">
+      <h1>Conversations</h1>
+      <p class="sub">Konuşmaları oluştur, aç, yeniden adlandır, sil.</p>
+      <div class="row" style="margin-bottom:12px">
+        <input id="conv-new-title" placeholder="Yeni konuşma başlığı">
+        <button onclick="App.createConv()">Oluştur</button>
+      </div>
+      <div id="conv-list"></div>
+    </section>
+
+    <section id="view-agents" class="view hide">
+      <h1>Agents</h1>
+      <p class="sub">Bir görev ver; ajan uygun aracı seçip çalıştırır.</p>
+      <div class="row"><input id="agent-task" placeholder="Örn: 125 ile 37'yi çarp">
+        <button onclick="App.runAgent()">Çalıştır</button></div>
+      <div class="card hide" id="agent-result"></div>
+    </section>
+
+    <section id="view-tools" class="view hide">
+      <h1>Tools</h1>
+      <p class="sub">Kayıtlı araçlar. Tek tek çalıştırabilirsin.</p>
+      <div id="tools-list"></div>
+    </section>
+
+    <section id="view-models" class="view hide">
+      <h1>Models</h1>
+      <p class="sub">Yerel Ollama modelleri. Aktif modeli seç.</p>
+      <div id="models-list"></div>
+    </section>
+
+    <section id="view-tasks" class="view hide">
+      <h1>Tasks</h1>
+      <p class="sub">Çalışan, tamamlanan ve başarısız görevler.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button class="sm ghost" onclick="App.loadTasks('')">Tümü</button>
+        <button class="sm ghost" onclick="App.loadTasks('running')">Çalışan</button>
+        <button class="sm ghost" onclick="App.loadTasks('completed')">Tamamlanan</button>
+        <button class="sm ghost" onclick="App.loadTasks('failed')">Başarısız</button>
+      </div>
+      <div id="tasks-list"></div>
+    </section>
+
+    <section id="view-history" class="view hide">
+      <h1>Execution History</h1>
+      <p class="sub">Model çağrıları: süre ve token bilgisi.</p>
+      <div id="history-list"></div>
+    </section>
+
+    <section id="view-settings" class="view hide">
+      <h1>Settings</h1>
+      <p class="sub">Sistem bilgisi ve kalıcı hafıza.</p>
+      <div class="card" id="settings-info"></div>
+      <div class="card">
+        <b>Kalıcı hafıza</b>
+        <p class="muted" style="margin:6px 0 10px">Ajan ve sohbet bu bilgileri hatırlar.</p>
+        <div class="row" style="margin-bottom:10px">
+          <input id="mem-key" placeholder="anahtar (örn: isim)">
+          <input id="mem-val" placeholder="değer (örn: Orhan)">
+          <button onclick="App.addMemory()">Kaydet</button>
+        </div>
+        <div id="memory-list"></div>
+      </div>
+    </section>
+
+    <section id="view-knowledge" class="view hide">
+      <h1>Knowledge (RAG)</h1>
+      <p class="sub">Yerel doküman bilgi tabanı — embedding ve anlamsal arama yerel modelle. Cevaplar kaynak gösterir.</p>
+      <div class="card">
+        <b>Soru sor</b>
+        <p class="muted" style="margin:6px 0 10px">Yüklediğin dokümanlara dayanarak cevap verir; kaynaksızsa belirsizliği söyler.</p>
+        <div class="row" style="margin-bottom:10px">
+          <input id="rag-q" placeholder="Örn: wordpress sitesini nasıl hızlandırırım?" style="flex:1">
+          <button onclick="App.ragAsk()">Sor</button>
+        </div>
+        <div id="rag-answer"></div>
+      </div>
+      <div class="card">
+        <b>Doküman ekle (metin)</b>
+        <div class="row" style="margin:8px 0">
+          <input id="rag-name" placeholder="doküman adı" style="width:200px">
+          <input id="rag-cat" placeholder="kategori (ops.)" style="width:150px">
+        </div>
+        <textarea id="rag-text" rows="4" placeholder="Metni buraya yapıştır (md/txt/json)…" style="width:100%"></textarea>
+        <div class="row" style="margin-top:8px"><button onclick="App.ragAddText()">Ekle ve indeksle</button>
+          <span id="rag-msg" class="muted"></span></div>
+        <p class="muted" style="margin-top:8px;font-size:12px">Dosya (PDF/TXT/MD/CSV/JSON) yüklemek için API: <span class="mono">POST /rag/documents/upload</span></p>
+      </div>
+      <div class="card"><div class="flex-between"><b>Dokümanlar</b><button class="sm ghost" onclick="App.loadKnowledge()">Yenile</button></div>
+        <div id="rag-docs"></div></div>
+    </section>
+
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
