@@ -1,8 +1,8 @@
 # Ağ güvenliği
 
 - Varsayılan: `./run.sh` yalnız `127.0.0.1` dinler.
-- LAN modu açık tercihtir: `./run-lan.sh`. **Dikkat:** `./start-oracle.sh` varsayılan olarak LAN modunda
-  başlatır; yalnız yerel için `ORACLE_MODE=local ./start-oracle.sh`.
+- `./start-oracle.sh` ve launchd de yalnız yerel başlatır.
+- LAN açık tercihtir: `ORACLE_MODE=tls` ([TLS.md](TLS.md)) ya da şifresiz `ORACLE_MODE=lan`.
 - Modemde 8000, 8100 ve 11434 portlarını **asla yönlendirmeyin**. Servisleri internete açmayın.
 - macOS güvenlik duvarını açık tutun.
 - Ollama yalnız `127.0.0.1` dinlemeli (`OLLAMA_HOST` ayarlamayın). `OLLAMA_URL` uzak bir adres olursa

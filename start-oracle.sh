@@ -9,7 +9,8 @@
 #   * Zaten sağlıklı çalışan servisi TEKRAR BAŞLATMAZ (idempotent — duplicate yok).
 #   * Her servis için health-check bekler; başarısızsa AÇIK hata verir ve durur.
 # Ortam değişkenleri (opsiyonel):
-#   ORACLE_MODE=lan|local        (vars: lan — iPhone LAN erişimi; local = yalnız 127.0.0.1)
+#   ORACLE_MODE=local|lan|tls  (vars: local = yalniz 127.0.0.1; lan = sifresiz LAN, acik tercih;
+#                               tls = 127.0.0.1 + onunde Caddy, bkz. docs/TLS.md)
 #   ORACLE_SCHEDULER_LOOP=0|1    (vars: 0 — otomatik scheduler döngüsü KAPALI; kontrollü)
 #   ORACLE_SCHEDULER_INTERVAL=sn (vars: 900)
 #   LACC_PORT / SEO_PORT
@@ -33,7 +34,8 @@ done
 OLLAMA_URL="http://127.0.0.1:11434"
 LACC_PORT="${LACC_PORT:-8000}"
 SEO_PORT="${SEO_PORT:-8100}"
-MODE="${ORACLE_MODE:-lan}"
+MODE="${ORACLE_MODE:-local}"
+case "$MODE" in local|lan|tls) ;; *) printf 'ORACLE_MODE local, lan ya da tls olmali\n' >&2; exit 1 ;; esac
 SCHED="${ORACLE_SCHEDULER_LOOP:-0}"
 
 log(){ printf '\033[36m%s\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
@@ -58,12 +60,17 @@ log "Gerekli modeller mevcut: qwen3:4b-instruct-2507-q4_K_M, bge-m3"
 # --- servis başlatıcı --------------------------------------------------------
 start_service(){
   local name="$1" dir="$2" port="$3" extra_env="$4"
+  if [ "$MODE" != "lan" ] && lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | grep -qE "(\*|0\.0\.0\.0):$port "; then
+    fail "$name :$port su an tum aga acik calisiyor. Once ./stop-oracle.sh, sonra tekrar baslatin."
+  fi
   if curl -s -m 4 "http://127.0.0.1:$port/health" >/dev/null 2>&1; then
     log "$name zaten sağlıklı (:$port) — tekrar başlatılmıyor."; return 0
   fi
   local busy; busy="$(lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -1 || true)"
   [ -n "$busy" ] && fail "$name portu :$port PID $busy tarafından tutuluyor ama health vermiyor. Elle inceleyin (stop-oracle.sh?)."
   local script="run.sh"; [ "$MODE" = "lan" ] && script="run-lan.sh"
+  local lanflag=0; [ "$MODE" = "tls" ] && lanflag=1
+  extra_env="LAN_MODE=$lanflag $extra_env"
   [ -f "$ROOT/$dir/$script" ] || fail "$name başlatma scripti yok: $dir/$script"
   log "$name başlatılıyor ($script, :$port, mod=$MODE)…"
   ( cd "$ROOT/$dir" && env $extra_env nohup bash "$script" >>"$LOGDIR/$name.log" 2>&1 & echo $! >"$LOGDIR/$name.pid" )

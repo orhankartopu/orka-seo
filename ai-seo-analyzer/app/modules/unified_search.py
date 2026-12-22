@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import httpx
 
 from .. import db
+from . import bridge_auth
 
 LACC_URL = "http://127.0.0.1:8000"
 
@@ -69,7 +70,8 @@ async def search_all(query: str) -> dict:
     kb = []
     try:
         async with httpx.AsyncClient(timeout=6) as c:
-            r = await c.post(f"{LACC_URL}/rag/search", json={"query": query, "k": 4})
+            r = await c.post(f"{LACC_URL}/rag/search", json={"query": query, "k": 4},
+                             headers=bridge_auth.outgoing_headers())
             if r.status_code < 400:
                 for h in r.json():
                     kb.append({"type": "Knowledge", "title": f"{h['document']} — {h.get('section') or ''}",

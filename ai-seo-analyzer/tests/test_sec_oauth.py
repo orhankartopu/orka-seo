@@ -11,6 +11,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 from app import ga4_api, google_oauth, gsc_api
+from app import google_oauth, secretbox
 
 FAKE = "sahte-gizli-deger-123"
 
@@ -209,3 +210,18 @@ def test_ga4_property_must_be_numeric(monkeypatch):
     monkeypatch.setenv("ORACLE_GA4_PROPERTY", "1/../../x")
     monkeypatch.setattr(ga4_api, "_token", lambda: pytest.fail("token istenmemeli"))
     assert ga4_api.fetch_ai_referrals()["status"] == "error"
+
+
+def test_plaintext_token_is_migrated_without_loss(tmp_path):
+    path = tmp_path / "token.json"
+    text = json.dumps({"refresh_token": "SAHTE-yenileme", "token": "SAHTE"})
+    path.write_text(text)
+    assert google_oauth.read_token(path) == text
+    assert secretbox.is_encrypted(path.read_bytes()) and b"SAHTE" not in path.read_bytes()
+    assert google_oauth.read_token(path) == text
+
+
+def test_new_token_is_stored_encrypted(tmp_path):
+    path = tmp_path / "token.json"
+    google_oauth.write_token(path, '{"token": "SAHTE"}')
+    assert b"SAHTE" not in path.read_bytes() and mode(path) == 0o600

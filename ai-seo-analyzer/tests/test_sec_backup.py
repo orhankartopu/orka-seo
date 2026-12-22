@@ -6,8 +6,10 @@ import stat
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 
 from app import config, db
+from app import secretbox
 from app.modules import backup
 
 
@@ -64,7 +66,9 @@ def test_restore_with_live_wal_keeps_pre_restore_copy(env):
     finally:
         live.close()
     pre = Path(res["previous_saved_to"])
-    assert _values(pre) == ["eski", "yeni"]
+    assert b"SQLite format" not in pre.read_bytes()  # oncesi kopyasi da sifreli
+    with backup.opened(pre) as plain:
+        assert _values(plain) == ["eski", "yeni"]
     assert _mode(pre) == 0o600 and _mode(pre.parent) == 0o700
     assert backup.get(bk["id"])  # yedek kaydi geri yuklemeden sonra da duruyor
     assert _sql("SELECT 1 FROM audit_log WHERE action='backup_restored'")
@@ -81,10 +85,7 @@ def test_damaged_backup_is_refused(env, damage):
     elif damage == "garbage":
         p.write_bytes(b"not a database" * 100)
     else:
-        conn = sqlite3.connect(p)  # gecerli SQLite ama degistirilmis
-        conn.execute("INSERT INTO marker VALUES ('sahte')")
-        conn.commit()
-        conn.close()
+        p.write_bytes(p.read_bytes() + b"x")  # sifreli icerik degistirilmis
     _sql("INSERT INTO marker VALUES ('yeni')")
     assert not backup.verify(bk["id"])["ok"]
     assert not backup.restore(bk["id"], "seo")["ok"]
@@ -160,3 +161,30 @@ def test_list_is_newest_first_and_nothing_is_deleted(env):
 def test_note_is_bounded(env):
     backup.create("x" * 5000)
     assert len(backup.list_backups()[0]["note"]) == backup.MAX_NOTE
+
+
+def test_backup_is_encrypted_and_key_lives_elsewhere(env):
+    bk = backup.create()
+    raw = Path(bk["files"][0]["path"]).read_bytes()
+    assert secretbox.is_encrypted(raw) and b"SQLite format" not in raw
+    key = secretbox.key_file()
+    assert _mode(key) == 0o600 and backup.BACKUP_ROOT not in key.parents
+    assert backup.verify(bk["id"])["ok"]
+
+
+def test_wrong_key_refuses_restore_and_keeps_data(env, monkeypatch):
+    bk = backup.create()
+    _sql("INSERT INTO marker VALUES ('yeni')")
+    monkeypatch.setenv("ORACLE_DATA_KEY", Fernet.generate_key().decode())
+    assert not backup.restore(bk["id"], "seo")["ok"]
+    assert _values() == ["eski", "yeni"]
+
+
+def test_old_plaintext_backup_still_restores(env, monkeypatch):
+    monkeypatch.setenv("ORACLE_BACKUP_ENCRYPT", "0")
+    bk = backup.create()
+    assert Path(bk["files"][0]["path"]).read_bytes().startswith(b"SQLite format 3")
+    monkeypatch.delenv("ORACLE_BACKUP_ENCRYPT")
+    _sql("INSERT INTO marker VALUES ('yeni')")
+    assert backup.restore(bk["id"], "seo")["ok"]
+    assert _values() == ["eski"]

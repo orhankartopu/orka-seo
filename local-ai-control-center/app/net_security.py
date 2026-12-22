@@ -29,6 +29,11 @@ _DEVICES = _SHARED / ".devices.json"
 _PAIRING = _SHARED / ".pairing.json"
 _NET_AUDIT = _SHARED / ".net_audit.log"
 
+# Herkese acik depoda yayimlanmis cihaz kayitlari: bu token'lar bir daha kabul edilmez.
+_LEAKED_DEVICE_HASHES = frozenset({
+    "12ac0a553bbe94894298a8737da278dfcb230889060a2f91fea18da8602327cf",
+    "6cff630d0387eeb39fffb668a09da69d848524bb49f110e064523f6e05f73b33",
+})
 PAIRING_TTL_SEC = 300
 _PAIR_MAX_PER_MIN = 8
 _NET_LOG_MAX_BYTES = 2 * 1024 * 1024
@@ -202,6 +207,8 @@ def verify_token(token: str | None) -> dict | None:
     if not token:
         return None
     h = _hash(token)
+    if h in _LEAKED_DEVICE_HASHES:
+        return None
     with _locked():  # kilitsiz yazim, es zamanli iptali ezebiliyordu
         devices = _read(_DEVICES, [])
         for d in devices:
@@ -259,7 +266,7 @@ MAX_BODY_BYTES = int(os.getenv("ORACLE_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",  # no-referrer, form gonderiminde Origin: null uretir
     "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
@@ -344,3 +351,64 @@ def mac_only(method: str, path: str, device_id: str) -> bool:
     if revoke:
         return revoke.group(1) != device_id
     return any(method.upper() == m and re.fullmatch(p, path) for m, p in _MAC_ONLY)
+
+# ---- Yerel (Mac) yetkilendirme: IP adresi tek basina yetki vermez ----
+_LOCAL_TOKEN = _SHARED / ".local_token"
+LOCAL_COOKIE = "orka_local"
+_local_cached: str | None = None
+
+
+def local_token() -> str:
+    """ORACLE_LOCAL_TOKEN, yoksa shared/.local_token (0600, ilk kullanimda uretilir)."""
+    global _local_cached
+    if _local_cached:
+        return _local_cached
+    env = os.getenv("ORACLE_LOCAL_TOKEN", "").strip()
+    if len(env) >= 32:
+        _local_cached = env
+        return env
+    _LOCAL_TOKEN.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(_LOCAL_TOKEN, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(secrets.token_hex(32))
+    except FileExistsError:
+        pass
+    value = _LOCAL_TOKEN.read_text(encoding="utf-8").strip()
+    if len(value) < 32:
+        raise RuntimeError("shared/.local_token bozuk; silip yeniden baslatin.")
+    _local_cached = value
+    return value
+
+
+def _cookie_value() -> str:
+    return _hash("cookie:" + local_token())
+
+
+def _same(a: str | None, b: str) -> bool:
+    return bool(a) and secrets.compare_digest(a.encode(), b.encode())
+
+
+def local_authorized(headers, cookies, method: str) -> bool:
+    if _same(headers.get("x-local-token"), local_token()):
+        return True
+    if not _same(cookies.get(LOCAL_COOKIE), _cookie_value()):
+        return False
+    origin = headers.get("origin")
+    # cerez porta bagli degil: baska porttaki bir sayfa degisiklik yapamasin
+    return method.upper() in _SAFE_METHODS or origin is None or urlsplit(origin).netloc == headers.get("host")
+
+
+def login_page(failed: bool = False) -> str:
+    error = "<p style='color:#c00'>Anahtar hatalı.</p>" if failed else ""
+    return ("<!doctype html><meta charset=utf-8><title>ORKA giriş</title>"
+            "<body style='font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem'>"
+            "<h2>Yerel anahtar gerekli</h2><p>Proje klasöründe <code>./scripts/local-token.sh</code> "
+            "çalıştırın, anahtar panoya kopyalanır.</p>" + error +
+            "<form method=post action=/local/login><input name=token type=password autocomplete=off "
+            "style='width:100%;padding:.5rem'><p><button>Giriş</button></p></form>")
+
+
+def login_ok(token: str) -> str | None:
+    """Dogruysa cereze yazilacak degeri doner."""
+    return _cookie_value() if _same(token.strip(), local_token()) else None

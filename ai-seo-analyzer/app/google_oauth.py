@@ -13,6 +13,8 @@ from pathlib import Path
 
 import httpx
 
+from . import secretbox
+
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 _AUTH_URIS = {"https://accounts.google.com/o/oauth2/auth", "https://accounts.google.com/o/oauth2/v2/auth"}
 _TOKEN_URIS = {"https://oauth2.googleapis.com/token", "https://accounts.google.com/o/oauth2/token"}
@@ -36,6 +38,24 @@ def write_private(path: Path, text: str) -> None:
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def write_token(path: Path, text: str) -> None:
+    write_private(path, secretbox.encrypt(text.encode()).decode())
+
+
+def read_token(path: Path) -> str:
+    """Sifreli token'i cozer. Eski duz metin dosya, dogrulanmis bir sifreli kopyayla degistirilir."""
+    raw = path.read_bytes()
+    if secretbox.is_encrypted(raw):
+        return secretbox.decrypt(raw).decode()
+    text = raw.decode("utf-8")
+    json.loads(text)  # bozuk dosyaya dokunma
+    sealed = secretbox.encrypt(raw)
+    if secretbox.decrypt(sealed) != raw:  # once geri acilabildigini kanitla
+        raise OAuthError("Token şifreleme doğrulaması başarısız; dosya değiştirilmedi.")
+    write_private(path, sealed.decode())
+    return text
 
 
 def _tighten(path: Path) -> None:
@@ -67,7 +87,7 @@ def authorize(client_secret: Path, token_path: Path, scopes: list[str]) -> None:
     except Exception as exc:
         # Ham istisna callback URL'sini (code/state) taşıyabilir → yalnız tür adı.
         raise OAuthError(f"OAuth yetkilendirme başarısız ({type(exc).__name__}).") from None
-    write_private(token_path, creds.to_json())
+    write_token(token_path, creds.to_json())
 
 
 def load_credentials(token_path: Path, scopes: list[str]):
@@ -75,8 +95,8 @@ def load_credentials(token_path: Path, scopes: list[str]):
     from google.auth.transport.requests import Request  # type: ignore
     _tighten(token_path)
     try:
-        creds = Credentials.from_authorized_user_file(str(token_path), scopes)
-    except (OSError, ValueError, TypeError, AttributeError):
+        creds = Credentials.from_authorized_user_info(json.loads(read_token(token_path)), scopes)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, secretbox.KeyError_):
         raise OAuthError("Token dosyası okunamadı; yeniden yetkilendirin.") from None
     if not creds.valid and creds.expired and creds.refresh_token:
         transport = Request()
@@ -90,7 +110,7 @@ def load_credentials(token_path: Path, scopes: list[str]):
         except Exception as exc:
             raise OAuthError(
                 f"Google yetkisi yenilenemedi ({type(exc).__name__}); yeniden yetkilendirin.") from None
-        write_private(token_path, creds.to_json())
+        write_token(token_path, creds.to_json())
     return creds
 
 
@@ -100,12 +120,12 @@ def disconnect(token_path: Path) -> dict:
         return {"ok": True, "token_removed": False, "revoked_at_google": False}
     revoked = False
     try:
-        data = json.loads(token_path.read_text(encoding="utf-8"))
+        data = json.loads(read_token(token_path))
         token = data.get("refresh_token") or data.get("token")
         if token:
             r = httpx.post(REVOKE_URL, data={"token": token}, timeout=10.0)
             revoked = r.status_code == 200
-    except (OSError, ValueError, AttributeError, httpx.HTTPError):
+    except (OSError, ValueError, AttributeError, httpx.HTTPError, secretbox.KeyError_):
         pass
     token_path.unlink(missing_ok=True)
     return {"ok": True, "token_removed": True, "revoked_at_google": revoked}

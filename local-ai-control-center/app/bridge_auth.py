@@ -61,3 +61,7 @@ async def require_bridge_token(x_bridge_token: str | None = Header(default=None)
     expected = get_token()
     if not x_bridge_token or not secrets.compare_digest(x_bridge_token, expected):
         raise HTTPException(401, "Geçersiz veya eksik köprü anahtarı (X-Bridge-Token).")
+
+
+def is_valid(value: str | None) -> bool:
+    return bool(value) and secrets.compare_digest(value.encode(), get_token().encode())

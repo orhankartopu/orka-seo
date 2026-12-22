@@ -8,7 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/orhan/ai/ai-seo-analyzer/run-lan.sh</string>
+        <string>/Users/orhan/ai/ai-seo-analyzer/run.sh</string>
     </array>
 
     <key>WorkingDirectory</key>

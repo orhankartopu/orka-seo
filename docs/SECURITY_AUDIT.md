@@ -15,15 +15,15 @@ Kod incelemesi ve otomatik testler. **Canlı sızma testi yapılmadı.**
 | Medium | Eşleştirme yarışları, kilitsiz cihaz dosyası, sınırsız dosya/CSV boyutu, loglarda sır ve satır enjeksiyonu, gevşek dosya izinleri, OAuth sağlamlaştırmaları |
 
 ## Bilinen sınırlamalar
-- LAN trafiği şifresiz (TLS yok).
-- Loopback istemcileri kimlik doğrulaması olmadan güvenilir.
+- TLS yalnız tasarım ve örnek; düz LAN modu şifresiz.
+- Yerel anahtar aynı kullanıcının süreçlerine karşı korumaz.
 - Cihaz yetkisi iki düzeyli; cihaz başına rol yok.
 - Kritik işlemlerde ayrı "onay" adımı yalnız bazı akışlarda var; geri yükleme `confirm` istemiyor.
-- Yedek ve OAuth token şifrelemesi yok.
+- Eski yedekler ve canlı veritabanları şifresiz; anahtar döndürme aracı yok.
 - İstem sınırlayıcıları prompt injection'ı azaltır, engellemeyi garanti etmez; canlı modelle sınanmadı.
 - Tam CSP yok (yalnız çerçeve, nesne, base-uri).
 - `sitecrawl` toplu taraması robots.txt uygulamıyor (önceden beri).
 - Mobil değişiklikler derlenmedi; uygulama arka plan ekran koruması yok.
-- Android release imzası debug anahtarıyla; INTERNET izni yalnız debug/profile manifestlerinde.
+- Android release imza ayarı ve izin düzeltildi ama derlenmedi.
 - Bandit B608 (dinamik SQL) uyarıları CI'da atlanır; hepsi tek tek doğrulanmadı.
 - Gerçek Google ile OAuth ve dış sitelerle tarama denenmedi.

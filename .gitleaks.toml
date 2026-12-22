@@ -6,7 +6,7 @@ useDefault = true
 [[rules]]
 id = "orka-runtime-secret-file"
 description = "Calisma ani gizli dosyasi depoya eklenmis"
-path = '''(^|/)\.(bridge_token|devices\.json|pairing\.json|pair_attempts\.json)$'''
+path = '''(^|/)\.(bridge_token|devices\.json|pairing\.json|pair_attempts\.json|local_token)$'''
 
 # Maskeleme testleri bilerek SAHTE sir bicimleri icerir.
 [[allowlists]]

@@ -134,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(fontSize: 12, color: Colors.white54)),
               const SizedBox(height: 10),
               TextField(controller: _ip, keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Mac IP adresi', border: OutlineInputBorder(), prefixText: 'http://')),
+                  decoration: const InputDecoration(labelText: 'Mac IP adresi (TLS için https://…)', border: OutlineInputBorder())),
               const SizedBox(height: 8),
               Text('SEO: ${appConfig.seoBase}\nLACC: ${appConfig.laccBase}',
                   style: const TextStyle(fontSize: 11, color: Colors.white38)),

@@ -17,12 +17,16 @@ Güvenlik açığını herkese açık issue yerine GitHub'ın özel "Report a vu
 | Gizli anahtarın depoya girmesi | .gitignore, gitleaks (CI ve pre-push) |
 
 ## Güvenlik sınırları
-- Mac'in kendisinden (loopback) gelen istekler güvenilir sayılır. Bu Mac'te çalışan başka bir program
-  servisleri kullanabilir.
+- Mac'ten gelen istekler de yerel anahtar ister ([ayrıntı](docs/LOCAL_AUTH.md)). Aynı kullanıcıyla çalışan
+  bir program anahtar dosyasını okuyabilir.
 - LAN trafiği düz HTTP'dir. Güvenmediğiniz ağlarda LAN modunu açmayın.
 
 ## Belgeler
 - [Ağ güvenliği](docs/NETWORK_SECURITY.md)
+- [Yerel yetkilendirme](docs/LOCAL_AUTH.md)
+- [Şifreleme](docs/ENCRYPTION.md)
+- [TLS](docs/TLS.md)
+- [Mobil release](docs/MOBILE_RELEASE.md)
 - [İşletim](docs/SECURITY_OPERATIONS.md)
 - [Anahtar yenileme](docs/SECRET_ROTATION.md)
 - [Olay müdahalesi](docs/INCIDENT_RESPONSE.md)

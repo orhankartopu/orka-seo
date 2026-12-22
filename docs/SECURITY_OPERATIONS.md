@@ -24,5 +24,5 @@
 | Yedekler | Otomatik silinmez; disk kullanımını izleyin |
 
 ## Yedekleme
-Yedekler **şifrelenmez**; FileVault açık olmalı. Geri yükleme yalnız Mac'ten yapılır, öncesinde otomatik
+Yeni yedekler şifrelenir ([ENCRYPTION.md](ENCRYPTION.md)); anahtarı ayrıca yedekleyin. Geri yükleme yalnız Mac'ten yapılır, öncesinde otomatik
 kopya alınır. Geri yükleme eski izin ve denetim kayıtlarını da geri getirir; sonrasında servisi yeniden başlatın.

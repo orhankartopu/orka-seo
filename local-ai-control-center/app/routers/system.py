@@ -15,7 +15,8 @@ router = APIRouter(tags=["system"])
 @router.get("/")
 async def root(request: Request) -> dict:
     ip = request.client.host if request.client else None
-    if not netsec.is_loopback(ip) and not netsec.verify_token(request.headers.get("X-Device-Token")):
+    local = netsec.is_loopback(ip) and netsec.local_authorized(request.headers, request.cookies, request.method)
+    if not local and not netsec.verify_token(request.headers.get("X-Device-Token")):
         return {"service": "local-ai-control-center"}
     return {
         "service": "local-ai-control-center",

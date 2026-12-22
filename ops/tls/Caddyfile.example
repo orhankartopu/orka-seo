@@ -1,0 +1,19 @@
+# Guvenilir LAN icin TLS vekili. Kullanim: bu dosyayi Caddyfile olarak kopyalayin, IP'yi degistirin.
+#   ORACLE_MODE=tls ./start-oracle.sh   # servisler yalniz 127.0.0.1
+#   caddy run --config ops/tls/Caddyfile
+# Caddy kendi yerel CA'sini kullanir; kok sertifikayi telefona kurmak gerekir (docs/TLS.md).
+{
+    admin off
+}
+
+https://192.168.1.10:8443 {
+    bind 192.168.1.10
+    tls internal
+    reverse_proxy 127.0.0.1:8100
+}
+
+https://192.168.1.10:8444 {
+    bind 192.168.1.10
+    tls internal
+    reverse_proxy 127.0.0.1:8000
+}

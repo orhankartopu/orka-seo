@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release build de Mac'e baglanabilsin (debug/profile manifestlerinde zaten vardi). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="ai_command_center"
         android:name="${applicationName}"

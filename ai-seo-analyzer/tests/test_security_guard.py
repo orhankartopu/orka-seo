@@ -202,3 +202,46 @@ def test_anonymous_lan_root_leaks_nothing():
 @pytest.mark.parametrize("path", ["/bridge/send", "/bridge/to-seo"])
 def test_bridge_relay_is_mac_only(path):
     assert netsec.mac_only("POST", path, "cihaz")
+
+
+def anonymous():
+    return TestClient(app, base_url="http://127.0.0.1", headers={"X-Local-Token": ""})
+
+
+def test_loopback_without_credentials_rejected_everywhere():
+    call_all(anonymous(), 401)
+
+
+def test_loopback_wrong_local_token_rejected():
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Local-Token": "yanlis" * 8})
+    assert client.get("/net/devices").status_code == 401
+
+
+def test_lan_client_cannot_use_local_token():
+    assert lan({"X-Local-Token": netsec.local_token()}).get("/net/devices").status_code == 401
+
+
+def test_leaked_device_token_rejected(monkeypatch):
+    token = pair()["token"]
+    monkeypatch.setattr(netsec, "_LEAKED_DEVICE_HASHES", frozenset({netsec._hash(token)}))
+    assert netsec.verify_token(token) is None
+
+
+def test_browser_login_cookie_flow():
+    client = anonymous()
+    assert client.get("/ui").status_code == 401
+    assert client.post("/local/login", content="token=yanlis").status_code == 401
+    ok = client.post("/local/login", content="token=" + netsec.local_token(), follow_redirects=False)
+    cookie = ok.headers["set-cookie"].lower()
+    assert ok.status_code == 303 and "httponly" in cookie and "samesite=strict" in cookie
+    assert client.get("/net/devices").status_code == 200
+    # ayni makinede baska porttaki sayfa cerezle degisiklik yapamaz
+    other = client.post("/net/pairing-code", headers={"Origin": "http://127.0.0.1:3000"})
+    assert other.status_code == 401
+    own = client.post("/net/pairing-code", headers={"Origin": "http://127.0.0.1"})
+    assert own.status_code == 200
+
+
+def test_referrer_policy_keeps_origin_on_login_form():
+    # "no-referrer" altinda tarayici form POST'unda Origin: null gonderir ve giris reddedilir
+    assert anonymous().get("/ui").headers["referrer-policy"] == "same-origin"

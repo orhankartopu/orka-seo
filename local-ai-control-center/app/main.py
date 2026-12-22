@@ -13,15 +13,17 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .db import init_db
 from . import net_security as netsec
+from . import bridge_auth as bridge_auth_guard
 from .routers import (
     agents,
     chat,
@@ -51,6 +53,39 @@ app.add_middleware(
 _PUBLIC_LAN_PATHS = {"/net/status", "/net/pair", "/health", "/"}
 
 
+_BRIDGE_PATHS = {"/bridge/task", "/rag/search"}
+
+
+async def _local_guard(request: Request, call_next):
+    """Mac'ten gelen istek de kimlik gosterir (yerel anahtar, kopru anahtari ya da cihaz token'i)."""
+    path = request.url.path
+    if path == "/local/login" and request.method == "POST":
+        form = parse_qs((await request.body())[:4096].decode("utf-8", "replace"))
+        cookie = netsec.login_ok(form.get("token", [""])[0])
+        if not cookie:
+            netsec.net_audit("local_login_failed", path)
+            return HTMLResponse(netsec.login_page(failed=True), status_code=401)
+        response = RedirectResponse("/ui", status_code=303)
+        response.set_cookie(netsec.LOCAL_COOKIE, cookie, httponly=True, samesite="strict", path="/",
+                            secure=request.url.scheme == "https")
+        return response
+    if path in _PUBLIC_LAN_PATHS or path.startswith("/static"):
+        return await call_next(request)
+    if netsec.local_authorized(request.headers, request.cookies, request.method):
+        return await call_next(request)
+    if path in _BRIDGE_PATHS and bridge_auth_guard.is_valid(request.headers.get("X-Bridge-Token")):
+        return await call_next(request)
+    device = netsec.verify_token(request.headers.get("X-Device-Token"))
+    if device:
+        if netsec.mac_only(request.method, path, device.get("id", "")):
+            return JSONResponse({"detail": "Bu işlem yalnız Mac üzerinden yapılabilir."}, status_code=403)
+        return await call_next(request)
+    if request.method == "GET" and (path == "/ui" or path.startswith("/ui/")):
+        return HTMLResponse(netsec.login_page(), status_code=401)
+    netsec.net_audit("local_auth_failed", path)
+    return JSONResponse({"detail": "Yerel anahtar gerekli (X-Local-Token)."}, status_code=401)
+
+
 @app.middleware("http")
 async def _lan_guard(request: Request, call_next):
     ip = request.client.host if request.client else None
@@ -60,7 +95,7 @@ async def _lan_guard(request: Request, call_next):
         netsec.net_audit("blocked_" + problem, f"{ip} {request.url.path}")
         return JSONResponse({"detail": "İstek kaynağı reddedildi."}, status_code=403)
     if netsec.is_loopback(ip):
-        return await call_next(request)
+        return await _local_guard(request, call_next)
     if not netsec.lan_mode_active():
         netsec.net_audit("blocked_lan_disabled", str(ip))
         return JSONResponse({"detail": "LAN erişimi kapalı (yalnız 127.0.0.1)."}, status_code=403)

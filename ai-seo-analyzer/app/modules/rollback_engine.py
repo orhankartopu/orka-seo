@@ -78,6 +78,14 @@ def _schema_count(path: Path) -> int | None:
         return None
 
 
+def _schema_count_backup(path: Path) -> int | None:
+    try:
+        with backup.opened(path) as plain:
+            return _schema_count(plain)
+    except (OSError, RuntimeError):
+        return None
+
+
 # ================= PLAN =================
 def plan(backup_id: str, label: str = "seo") -> dict:
     """Rollback planı: mevcut sürüm → hedef (backup), DB uyumluluğu, veri kaybı riski, gereken onay."""
@@ -87,7 +95,7 @@ def plan(backup_id: str, label: str = "seo") -> dict:
     if not bf or not bf.exists():
         return {"ok": False, "backup_id": backup_id, "error": "Backup dosyası bulunamadı.",
                 "db_compatible": False, "data_loss_risk": "unknown"}
-    target_schema = _schema_count(bf)
+    target_schema = _schema_count_backup(bf)
     # geriye uyum: hedef şema mevcut şemadan ESKİ ise (daha az migration) destructive → BLOCKED
     if target_schema is None:
         compatible, risk = False, "unknown — backup okunamadı"
@@ -122,12 +130,13 @@ def verify_restore_isolated(backup_id: str, label: str = "seo") -> dict:
     dst = tmpdir / f"{label}.restored.db"
     try:
         # SQLite online backup API ile izole kopya
-        src_conn = sqlite3.connect(str(bf))
-        dst_conn = sqlite3.connect(str(dst))
-        try:
-            src_conn.backup(dst_conn)
-        finally:
-            dst_conn.close(); src_conn.close()
+        with backup.opened(bf) as plain:
+            src_conn = sqlite3.connect(str(plain))
+            dst_conn = sqlite3.connect(str(dst))
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close(); src_conn.close()
         # bütünlük
         conn = sqlite3.connect(str(dst))
         try:
@@ -140,7 +149,7 @@ def verify_restore_isolated(backup_id: str, label: str = "seo") -> dict:
         return {"ok": integrity_ok, "isolated_path": str(dst), "integrity": "ok" if integrity_ok else "failed",
                 "schema_migrations": schema_n, "tables": tbls,
                 "note": "İZOLE doğrulama: gerçek DB değişmedi. Restore mekanizması bu backup için çalışıyor."}
-    except sqlite3.Error as exc:
+    except (sqlite3.Error, OSError, RuntimeError) as exc:
         return {"ok": False, "error": f"İzole restore hatası ({type(exc).__name__})."}
     finally:
         import shutil

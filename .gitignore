@@ -30,3 +30,5 @@ shared/*.tmp
 # dondurulmus log yedekleri
 *.log.[0-9]*
 shared/.net_audit.log.1
+shared/.local_token
+ops/tls/Caddyfile

@@ -142,11 +142,15 @@ class AppConfig extends ChangeNotifier {
 
   /// Mac IP'sinden her iki URL'yi türet (tek noktadan yapılandırma).
   /// Adres yerel ağ adresi değilse hiçbir şeyi değiştirmez ve false döner.
-  Future<bool> setHost(String ip, {int seoPort = 8100, int laccPort = 8000}) async {
+  /// "https://..." yazilirsa TLS vekilinin portlari (8443/8444) kullanilir; sertifika
+  /// dogrulamasi platform varsayilanidir, devre disi birakilmaz. Bkz. docs/TLS.md.
+  Future<bool> setHost(String ip, {int? seoPort, int? laccPort}) async {
+    final tls = ip.trim().toLowerCase().startsWith('https://');
+    final scheme = tls ? 'https' : 'http';
     final clean = ip.trim().replaceAll(RegExp(r'^https?://'), '').split('/').first.split(':').first;
     if (!isAllowedHost(clean)) return false;
-    seoBase = 'http://$clean:$seoPort';
-    laccBase = 'http://$clean:$laccPort';
+    seoBase = '$scheme://$clean:${seoPort ?? (tls ? 8443 : 8100)}';
+    laccBase = '$scheme://$clean:${laccPort ?? (tls ? 8444 : 8000)}';
     await _persist();
     notifyListeners();
     return true;

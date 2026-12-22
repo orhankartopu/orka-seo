@@ -6,7 +6,8 @@
 - Geri yukleme dogrulamasi: once gecici kopyada dogrula, mevcut DB'yi yedekle, sonra SQLite
   backup API ile TEK ISLEMDE uygula (WAL ile tutarli; hata olursa mevcut veri aynen kalir)
 - ASLA otomatik geri yukleme; geri yukleme yalnizca acik istekle ve mevcut DB onceden yedeklenir
-- Klasorler 0700, dosyalar 0600. Yedekler SIFRELENMEZ. Hicbir yedek otomatik silinmez.
+- Klasorler 0700, dosyalar 0600. Yedekler sifrelenir (ad .db kalir; ORACLE_BACKUP_ENCRYPT=0 kapatir).
+  Eski duz yedekler aynen kalir ve geri yuklenebilir. Hicbir yedek otomatik silinmez.
 """
 
 from __future__ import annotations
@@ -17,12 +18,14 @@ import os
 import shutil
 import sqlite3
 import threading
+import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import config, db
+from .. import config, db, secretbox
 from . import audit
 
 PROJECT_DIR = config.PROJECT_DIR
@@ -111,6 +114,42 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _encrypt_enabled() -> bool:
+    return os.getenv("ORACLE_BACKUP_ENCRYPT", "1") != "0"
+
+
+def _seal(plain: Path) -> Path:
+    """Yedegi YERINDE sifreler (ad degismez); sifreli kopya dogrulanmadan duz dosyanin yerine gecmez."""
+    data = plain.read_bytes()
+    sealed = Path(f"{plain}.sealing")
+    fd = os.open(sealed, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(secretbox.encrypt(data))
+        if secretbox.decrypt(sealed.read_bytes()) != data:
+            raise OSError("sifreli yedek dogrulanamadi")
+        os.replace(sealed, plain)
+    finally:
+        sealed.unlink(missing_ok=True)
+    return plain
+
+
+@contextmanager
+def opened(path: Path):
+    """Duz yedek aynen; sifreli yedek 0700 gecici klasore acilir ve sonra silinir."""
+    with open(path, "rb") as fh:
+        head = fh.read(len(secretbox.MAGIC))
+    if not secretbox.is_encrypted(head):
+        yield path
+        return
+    with tempfile.TemporaryDirectory(prefix="orka-restore-") as folder:
+        plain = Path(folder) / path.name
+        fd = os.open(plain, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(secretbox.decrypt(path.read_bytes()))
+        yield plain
+
+
 def _inside_root(path: Path) -> bool:
     """Kayittaki yol yedek klasorunde kalmali; sembolik baglanti kabul edilmez."""
     return not path.is_symlink() and BACKUP_ROOT.resolve() in path.resolve().parents
@@ -125,7 +164,11 @@ def _file_state(entry: dict) -> str:
         return "failed"
     if entry.get("sha256") and _sha256(p) != entry["sha256"]:
         return "failed"
-    return "ok" if _integrity_ok(p, entry.get("label")) else "failed"
+    try:
+        with opened(p) as plain:
+            return "ok" if _integrity_ok(plain, entry.get("label")) else "failed"
+    except (secretbox.KeyError_, OSError):
+        return "failed"
 
 
 def create(note: str = "") -> dict:
@@ -149,13 +192,16 @@ def create(note: str = "") -> dict:
             try:
                 _safe_copy(src, dst)
                 ok = _integrity_ok(dst, label)
+                if ok and _encrypt_enabled():
+                    dst = _seal(dst)
                 size = dst.stat().st_size
                 total += size
                 files.append({"label": label, "path": str(dst), "bytes": size,
                               "sha256": _sha256(dst), "integrity": "ok" if ok else "failed"})
                 if not ok:
                     status = "integrity_failed"
-            except (sqlite3.Error, OSError) as e:
+            except (sqlite3.Error, OSError, secretbox.KeyError_) as e:
+                dst.unlink(missing_ok=True)  # yarim/duz kopya birakma
                 files.append({"label": label, "path": str(dst), "error": type(e).__name__})
                 status = "error"
         if not files:
@@ -329,7 +375,8 @@ def _restore(backup_id: str, label: str) -> dict:
     staging = target.parent / f"{target.stem}.restoring-{uuid.uuid4().hex[:8]}.db"
     pre = None
     try:
-        _safe_copy(Path(match["path"]), staging)
+        with opened(Path(match["path"])) as plain:
+            _safe_copy(plain, staging)
         if not _integrity_ok(staging, label):
             return {"ok": False, "error": "Geri yüklenen kopya doğrulanamadı; mevcut DB korundu."}
         pre, broken = _preserve(target, label)
@@ -340,7 +387,7 @@ def _restore(backup_id: str, label: str) -> dict:
                 raise
             _apply(staging, target, replace_file=True)  # hedef bozuk; kopyasi 'pre' icinde
         os.chmod(target, 0o600)
-    except (sqlite3.Error, OSError) as e:
+    except (sqlite3.Error, OSError, secretbox.KeyError_) as e:
         return {"ok": False, "error": f"Geri yükleme hatası ({type(e).__name__}); mevcut DB korundu."}
     finally:
         for suffix in ("", "-wal", "-shm"):
@@ -350,6 +397,11 @@ def _restore(backup_id: str, label: str) -> dict:
             _carry_over_backup_records(target, pre)
         except sqlite3.Error:
             pass
+    if pre and not broken and _encrypt_enabled():
+        try:
+            pre = _seal(pre)
+        except (OSError, secretbox.KeyError_):
+            pass  # geri yukleme basarili; duz kopya 0600 olarak kalir
     return {"ok": True, "label": label, "target": str(target),
             "previous_saved_to": str(pre) if pre else None,
             "note": "Servisi yeniden başlatın. Otomatik geri yükleme yapılmaz."}
