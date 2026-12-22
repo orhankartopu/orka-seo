@@ -6,7 +6,7 @@
 
 *Dış/ücretli yapay zekâ API'si yok. Bulut çıkarımı yok. Verin makineden çıkmaz.*
 
-[![Testler](https://img.shields.io/badge/testler-747%20ge%C3%A7iyor-2ecc71)](#-vaat-de%C4%9Fil-test-edilmi%C5%9F)
+[![Testler](https://img.shields.io/badge/testler-982%20ge%C3%A7iyor-2ecc71)](#-vaat-de%C4%9Fil-test-edilmi%C5%9F)
 [![Yerel](https://img.shields.io/badge/%C3%A7%C4%B1kar%C4%B1m-%25100%20yerel%20(Ollama)-6c5ce7)](#-100-yerel)
 [![Backend](https://img.shields.io/badge/backend-FastAPI%20%2B%20SQLite-05998b)](#-mimari)
 [![Mobil](https://img.shields.io/badge/mobil-Flutter-02569B)](#-mimari)
@@ -39,7 +39,7 @@
 | **Dürüstlük** | "Sayıya güven" | **Her metriğe kaynak etiketi** — `VERIFIED`/`SEEDED`, `FACT`/`INFERENCE` |
 | **GEO (AI motor görünürlüğü)** | Dil modeliyle tahmin | **Gerçek birinci-taraf sinyaller** — robots.txt denetimi + erişim logu + içerik skoru |
 | **Yığın** | Kapalı kutu SaaS | FastAPI + SQLite + Ollama + RAG + Flutter — hepsi okunabilir, hepsi senin |
-| **Maliyet** | Aylık abonelik | Kurulumdan sonra **$0 işletme maliyeti** |
+| **Maliyet** | Aylık abonelik | Ücretli API faturası yok (donanım ve bakım sana ait) |
 
 ## 🔭 GEO paketi (Üretken Motor Optimizasyonu)
 
@@ -93,15 +93,13 @@ her an bilir.
 Daha derin yapı ve hangi modüllerin **çekirdek** hangilerinin **deneysel/araştırma** olduğuna dair dürüst not
 [`ARCHITECTURE.md`](ARCHITECTURE.md) içinde.
 
-## 🧪 Vaat değil, test edilmiş
+## 🧪 Test durumu
 
-Buradaki her iddia yeşil bir test paketiyle destekli — kendin çalıştır:
-
-| Paket | Sonuç |
+| Paket | Sonuç (Aralık 2026, macOS) |
 |---|---|
-| `ai-seo-analyzer` (pytest) | **714 geçti** |
-| `local-ai-control-center` (pytest) | **22 geçti** |
-| `mobile` (flutter analyze + test) | **temiz + 11 geçti** |
+| `ai-seo-analyzer` (pytest) | **880 geçti** |
+| `local-ai-control-center` (pytest) | **102 geçti, 1 atlandı** (canlı model ister) |
+| `mobile` (flutter analyze + test) | **Güncel kodla çalıştırılmadı** |
 
 ## 🚀 Hızlı başlangıç
 
@@ -119,7 +117,8 @@ cd ai-seo-analyzer && uv sync && ./run.sh      # → http://127.0.0.1:8100/ui
 cd local-ai-control-center && uv sync && ./run.sh   # → http://127.0.0.1:8000/ui
 ```
 
-Sonra komuta paneli için **http://127.0.0.1:8100/ui** aç. Komut paleti için <kbd>⌘</kbd>+<kbd>K</kbd>.
+Sonra komuta paneli için **http://127.0.0.1:8100/ui** aç. İlk girişte yerel anahtar istenir: `./scripts/local-token.sh`
+anahtarı panoya kopyalar ([ayrıntı](docs/LOCAL_AUTH.md)). Komut paleti için <kbd>⌘</kbd>+<kbd>K</kbd>.
 
 > İlk çalıştırmada, arayüz hiç boş kalmasın diye açıkça `SEEDED` etiketli örnek satırlar gelir. Kendi Google Search
 > Console çıktını getir (ya da GSC/GA4 OAuth bağlayıcılarını bağla) ve bunları `VERIFIED` gerçek veriyle değiştir.
@@ -135,6 +134,10 @@ Sonra komuta paneli için **http://127.0.0.1:8100/ui** aç. Komut paleti için <
 - **Tasarımı tek-marka.** Tek operatör / tek site için ayarlı; başkalarının olduğu gibi kurduğu bir ürün değil, kişisel bir Büyüme İşletim Sistemi.
 - **Türkçe öncelikli arayüz.** Türkçe bir SEO pratiği için yapıldı; motor mantığı dilden bağımsız.
 - **Bazı modüller araştırma/deneysel.** Sistem aşamalar hâlinde büyüdü; `ARCHITECTURE.md` neyin yük taşıyan neyin keşif amaçlı olduğunu işaretler, modül sayısı seni yanıltmasın.
+
+## 🔐 Güvenlik
+
+Yerel kullanım için tasarlandı; **internete açmayın**. Ayrıntı: [SECURITY.md](SECURITY.md).
 
 ## 📜 Lisans
 
