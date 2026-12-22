@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config.dart';
+import 'services.dart' show Cache;
 
 /// Normalize edilmiş API hatası (bağlantı durumu sınıfı ile).
 class ApiException implements Exception {
@@ -21,6 +22,9 @@ class ApiClient {
   final Duration timeout;
   ApiClient(this.base, {this.timeout = const Duration(seconds: 12)});
 
+  /// Sunucunun iptal edilmiş/geçersiz cihaz token'ı için döndürdüğü 401 gövdesi.
+  static const _revokedDetail = 'Cihaz doğrulanmadı; önce eşleştirin.';
+
   Map<String, String> get _headers {
     final h = {'Content-Type': 'application/json'};
     final t = appConfig.deviceToken;
@@ -28,13 +32,21 @@ class ApiClient {
     return h;
   }
 
-  Uri _uri(String path) => Uri.parse('$base$path');
+  /// Cleartext HTTP ve cihaz token'ı yalnız loopback / özel LAN adreslerine gider.
+  /// (ATS ve Android ayarları dart:io soketlerine uygulanmaz; kontrol burada.)
+  Uri _uri(String path) {
+    if (!AppConfig.isAllowedBase(base)) {
+      throw ApiException('Yalnız yerel ağ adreslerine bağlanılır.', kind: ConnStatus.unreachable);
+    }
+    return Uri.parse('$base$path');
+  }
 
   Future<dynamic> get(String path, {int retries = 1}) async {
     for (var attempt = 0; ; attempt++) {
       try {
-        final r = await http.get(_uri(path), headers: _headers).timeout(timeout);
-        return _handle(r);
+        final h = _headers;
+        final r = await http.get(_uri(path), headers: h).timeout(timeout);
+        return _handle(r, h['X-Device-Token']);
       } on TimeoutException {
         if (attempt >= retries) {
           throw ApiException('Zaman aşımı: $base ulaşılamadı.', kind: ConnStatus.timeout);
@@ -52,10 +64,11 @@ class ApiClient {
 
   Future<dynamic> post(String path, [Map<String, dynamic>? body]) async {
     try {
+      final h = _headers;
       final r = await http
-          .post(_uri(path), headers: _headers, body: jsonEncode(body ?? {}))
+          .post(_uri(path), headers: h, body: jsonEncode(body ?? {}))
           .timeout(const Duration(seconds: 120));
-      return _handle(r);
+      return _handle(r, h['X-Device-Token']);
     } on TimeoutException {
       throw ApiException('Zaman aşımı.', kind: ConnStatus.timeout);
     } on ApiException {
@@ -67,10 +80,11 @@ class ApiClient {
 
   Future<dynamic> put(String path, [Map<String, dynamic>? body]) async {
     try {
+      final h = _headers;
       final r = await http
-          .put(_uri(path), headers: _headers, body: jsonEncode(body ?? {}))
+          .put(_uri(path), headers: h, body: jsonEncode(body ?? {}))
           .timeout(const Duration(seconds: 120));
-      return _handle(r);
+      return _handle(r, h['X-Device-Token']);
     } on TimeoutException {
       throw ApiException('Zaman aşımı.', kind: ConnStatus.timeout);
     } on ApiException {
@@ -84,7 +98,8 @@ class ApiClient {
   Future<({ConnStatus status, int? latencyMs})> ping(String path) async {
     final sw = Stopwatch()..start();
     try {
-      final r = await http.get(_uri(path), headers: _headers).timeout(timeout);
+      // ping yalnız herkese açık uçlar (/health) içindir; token gönderilmez.
+      final r = await http.get(_uri(path)).timeout(timeout);
       sw.stop();
       if (r.statusCode >= 200 && r.statusCode < 300) {
         return (status: ConnStatus.connected, latencyMs: sw.elapsedMilliseconds);
@@ -99,7 +114,7 @@ class ApiClient {
     }
   }
 
-  dynamic _handle(http.Response r) {
+  dynamic _handle(http.Response r, String? sentToken) {
     if (r.statusCode >= 200 && r.statusCode < 300) {
       if (r.body.isEmpty) return null;
       return jsonDecode(utf8.decode(r.bodyBytes));
@@ -109,9 +124,17 @@ class ApiClient {
       final d = jsonDecode(utf8.decode(r.bodyBytes));
       if (d is Map && d['detail'] != null) detail = d['detail'].toString();
     } catch (_) {}
-    final kind = r.statusCode == 401 || r.statusCode == 403
-        ? ConnStatus.unauthorized
-        : (r.statusCode >= 500 ? ConnStatus.serverError : ConnStatus.serverError);
+    // Yalnız gönderdiğimiz ve hâlâ güncel olan token reddedildiyse eşleştirmeyi sil.
+    // Diğer 401/403/5xx hataları token'a dokunmaz.
+    if (r.statusCode == 401 &&
+        detail == _revokedDetail &&
+        sentToken != null &&
+        sentToken == appConfig.deviceToken) {
+      Cache.clear();
+      unawaited(appConfig.clearPairing());
+    }
+    // 403 = cihaz eşleşmiş ama işlem yalnız Mac'ten yapılabilir; "eşleştir" durumu değildir.
+    final kind = r.statusCode == 401 ? ConnStatus.unauthorized : ConnStatus.serverError;
     throw ApiException(detail, kind: kind, statusCode: r.statusCode);
   }
 }

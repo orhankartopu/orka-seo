@@ -70,6 +70,31 @@ class AppConfig extends ChangeNotifier {
 
   void touch() => notifyListeners();
 
+  /// Loopback, RFC1918 özel IPv4 veya mDNS (.local) adı mı?
+  static bool isAllowedHost(String host) {
+    final h = host.toLowerCase();
+    if (h == 'localhost' || h == '::1') return true;
+    if (RegExp(r'^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$').hasMatch(h)) return true;
+    final parts = h.split('.');
+    if (parts.length != 4) return false;
+    final o = <int>[];
+    for (final p in parts) {
+      if (!RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(p)) return false;
+      final n = int.parse(p);
+      if (n > 255) return false;
+      o.add(n);
+    }
+    return o[0] == 127 ||
+        o[0] == 10 ||
+        (o[0] == 172 && o[1] >= 16 && o[1] <= 31) ||
+        (o[0] == 192 && o[1] == 168);
+  }
+
+  static bool isAllowedBase(String url) {
+    final u = Uri.tryParse(url);
+    return u != null && (u.scheme == 'http' || u.scheme == 'https') && isAllowedHost(u.host);
+  }
+
   /// Deterministik genel durum makinesi (seo/lacc durumlarından türetilir).
   ConnState get overallState {
     if (reconnecting) return ConnState.reconnecting;
@@ -103,10 +128,9 @@ class AppConfig extends ChangeNotifier {
     try {
       await _storage.write(key: 'laccBase', value: laccBase);
       await _storage.write(key: 'seoBase', value: seoBase);
+      // Silme yalnız clearPairing() içinde: load() okuyamadıysa token yanlışlıkla silinmesin.
       if (deviceToken != null) {
         await _storage.write(key: 'deviceToken', value: deviceToken);
-      } else {
-        await _storage.delete(key: 'deviceToken');
       }
       await _storage.write(key: 'deviceId', value: deviceId ?? '');
       await _storage.write(key: 'deviceName', value: deviceName ?? '');
@@ -117,12 +141,15 @@ class AppConfig extends ChangeNotifier {
   }
 
   /// Mac IP'sinden her iki URL'yi türet (tek noktadan yapılandırma).
-  Future<void> setHost(String ip, {int seoPort = 8100, int laccPort = 8000}) async {
-    final clean = ip.trim().replaceAll(RegExp(r'^https?://'), '').split(':').first;
+  /// Adres yerel ağ adresi değilse hiçbir şeyi değiştirmez ve false döner.
+  Future<bool> setHost(String ip, {int seoPort = 8100, int laccPort = 8000}) async {
+    final clean = ip.trim().replaceAll(RegExp(r'^https?://'), '').split('/').first.split(':').first;
+    if (!isAllowedHost(clean)) return false;
     seoBase = 'http://$clean:$seoPort';
     laccBase = 'http://$clean:$laccPort';
     await _persist();
     notifyListeners();
+    return true;
   }
 
   Future<void> update({String? lacc, String? seo, String? token}) async {
@@ -145,8 +172,17 @@ class AppConfig extends ChangeNotifier {
     deviceToken = null;
     deviceId = null;
     deviceName = null;
+    try {
+      await _storage.delete(key: 'deviceToken');
+    } catch (_) {}
     await _persist();
     notifyListeners();
+  }
+
+  Future<void> _persistLastConnected() async {
+    try {
+      await _storage.write(key: 'lastConnected', value: lastConnected!.toIso8601String());
+    } catch (_) {}
   }
 
   void setStatus({ConnStatus? seo, ConnStatus? lacc, int? seoMs, int? laccMs, String? error, bool connectedNow = false}) {
@@ -157,7 +193,7 @@ class AppConfig extends ChangeNotifier {
     lastError = error;
     if (connectedNow) {
       lastConnected = DateTime.now();
-      _persist();
+      _persistLastConnected();
     }
     notifyListeners();
   }

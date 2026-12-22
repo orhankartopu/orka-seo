@@ -40,7 +40,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveHost() async {
     final ip = _ip.text.trim();
     if (ip.isEmpty) return;
-    await appConfig.setHost(ip);
+    if (!await appConfig.setHost(ip)) {
+      _snack('Yalnız yerel ağ adresi girin (ör. 192.168.1.20 veya mac.local).');
+      return;
+    }
     await _test();
     await _refreshNet();
   }
@@ -88,12 +91,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (ok != true) return;
     final id = appConfig.deviceId;
+    var revoked = false;
     try {
-      if (id != null && id.isNotEmpty) await netApi.revoke(id);
+      if (id != null && id.isNotEmpty) {
+        await netApi.revoke(id);
+        revoked = true;
+      }
     } catch (_) {}
     await appConfig.clearPairing();
-    _snack('Bağlantı kesildi.');
-    setState(() {});
+    Cache.clear();
+    _snack(revoked
+        ? 'Bağlantı kesildi.'
+        : 'Token bu telefondan silindi, ancak Mac\'te iptal edilemedi. Mac\'ten cihazı kaldırın.');
+    if (mounted) setState(() {});
   }
 
   void _snack(String m) {
