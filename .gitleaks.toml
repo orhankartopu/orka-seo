@@ -1,0 +1,14 @@
+# Varsayilan kurallar + bu projenin kendi gizli dosyalari.
+[extend]
+useDefault = true
+
+# Varsayilan kurallar duz hex kopru anahtarini KACIRIYOR; yol bazli kural.
+[[rules]]
+id = "orka-runtime-secret-file"
+description = "Calisma ani gizli dosyasi depoya eklenmis"
+path = '''(^|/)\.(bridge_token|devices\.json|pairing\.json|pair_attempts\.json)$'''
+
+# Maskeleme testleri bilerek SAHTE sir bicimleri icerir.
+[[allowlists]]
+description = "Guvenlik testlerindeki sahte degerler"
+paths = ['''(^|/)tests/test_sec_[a-z]+\.py$''']
