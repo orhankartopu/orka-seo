@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from .. import db
 from .. import repositories as repo
+from . import audit, autonomy
 from . import content as content_mod
 from . import execution as execution_mod
 from . import strategy as strategy_mod
@@ -80,7 +81,10 @@ def run_rule(rule: dict) -> dict:
     trig = rule["trigger"]
     created = 0
     detail = ""
-    if trig == "seo_analysis":
+    if autonomy.kill_switch_engaged():
+        detail = "Acil durdurma (kill-switch) aktif; kural çalıştırılmadı."
+        audit.log("system", "automation_blocked_killswitch", "automation_rule", rule["id"], "system", detail)
+    elif trig == "seo_analysis":
         strategy_mod.build()
         res = execution_mod.from_strategy()
         created = res["created"]
@@ -105,6 +109,7 @@ def run_rule(rule: dict) -> dict:
     else:
         detail = "Bilinmeyen tetikleyici."
     _log(rule, created, detail)
+    audit.log("execution", "automation_run", "automation_rule", rule["id"], "system", f"{trig}: {created}")
     return {"rule": rule["name"], "created": created, "detail": detail}
 
 

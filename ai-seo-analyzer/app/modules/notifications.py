@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .. import db
+from .redact import clean, redact
 
 
 def _now() -> str:
@@ -19,7 +20,7 @@ def notify(kind: str, title: str, detail: str = "", priority: str = "normal",
         conn.execute(
             "INSERT INTO notifications(kind,priority,category,source,title,detail,ref_type,ref_id,read,created_at) "
             "VALUES (?,?,?,?,?,?,?,?,0,?)",
-            (kind, priority, category, source, title, detail, ref_type, ref_id, _now()))
+            (kind, priority, category, source, clean(title, 300), redact(detail), ref_type, ref_id, _now()))
         conn.commit()
     finally:
         conn.close()

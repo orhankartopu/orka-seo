@@ -178,12 +178,10 @@ def score_url(url: str) -> dict:
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     try:
-        net_guard.assert_url_safe(url)
+        with net_guard.safe_client(timeout=10.0, headers={"User-Agent": "OracleONE-GEOContentScore/1.0"}) as c:
+            r = net_guard.safe_get(c, url, follow_redirects=True)
     except net_guard.SSRFBlocked as exc:
         return {"error": f"URL guvenli degil: {exc}"}
-    try:
-        with httpx.Client(timeout=10.0, headers={"User-Agent": "OracleONE-GEOContentScore/1.0"}) as c:
-            r = c.get(url, follow_redirects=True)
     except httpx.HTTPError as exc:
         return {"error": f"Cekilemedi: {type(exc).__name__}"}
     if r.status_code != 200:

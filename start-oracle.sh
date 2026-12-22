@@ -16,9 +16,19 @@
 # NOT: Bu script hiçbir veriyi silmez/sıfırlamaz, model indirmez, push/commit yapmaz.
 # =============================================================================
 set -uo pipefail
+umask 077  # loglar, pid dosyalari ve servislerin urettigi dosyalar 0600
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 export PATH="/opt/homebrew/bin:$PATH"
-LOGDIR="$HOME/Library/Logs/OracleOne"; mkdir -p "$LOGDIR"
+LOGDIR="$HOME/Library/Logs/OracleOne"; mkdir -p "$LOGDIR"; chmod 700 "$LOGDIR"
+# Boyuta gore dondurme (5 MB, 3 yedek). Acik yazan surec bozulmasin diye kopyala+bosalt.
+for f in "$LOGDIR"/*.log; do
+  [ -f "$f" ] || continue
+  chmod 600 "$f"
+  [ "$(wc -c <"$f")" -gt 5242880 ] || continue
+  [ -f "$f.2" ] && mv -f "$f.2" "$f.3"
+  [ -f "$f.1" ] && mv -f "$f.1" "$f.2"
+  cp -p "$f" "$f.1" && : >"$f"
+done
 
 OLLAMA_URL="http://127.0.0.1:11434"
 LACC_PORT="${LACC_PORT:-8000}"
@@ -56,7 +66,7 @@ start_service(){
   local script="run.sh"; [ "$MODE" = "lan" ] && script="run-lan.sh"
   [ -f "$ROOT/$dir/$script" ] || fail "$name başlatma scripti yok: $dir/$script"
   log "$name başlatılıyor ($script, :$port, mod=$MODE)…"
-  ( cd "$ROOT/$dir" && env $extra_env nohup bash "$script" >"$LOGDIR/$name.log" 2>&1 & echo $! >"$LOGDIR/$name.pid" )
+  ( cd "$ROOT/$dir" && env $extra_env nohup bash "$script" >>"$LOGDIR/$name.log" 2>&1 & echo $! >"$LOGDIR/$name.pid" )
   for _ in $(seq 1 60); do
     curl -s -m 4 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && { log "$name health OK (:$port)"; return 0; }
     sleep 1

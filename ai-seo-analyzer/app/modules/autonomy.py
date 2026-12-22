@@ -107,6 +107,14 @@ def permissions() -> list[dict]:
         conn.close()
 
 
+def kill_switch_engaged() -> bool:
+    """Acil durdurma aktif mi. Durum okunamiyorsa guvenli tarafta True (calistirma yok)."""
+    try:
+        return bool(get_state().get("emergency_stop"))
+    except Exception:
+        return True
+
+
 # ================= DETERMINISTIK POLICY ENGINE =================
 def evaluate(capability_id: str, action: str = "execute", *, risk: str | None = None,
              environment: str = "local", has_approval: bool = False, approval_valid: bool = True,

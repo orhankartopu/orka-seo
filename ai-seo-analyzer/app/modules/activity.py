@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .. import db
+from .redact import clean
 
 
 def _now() -> str:
@@ -15,7 +16,7 @@ def log(system: str, event_type: str, title: str, status: str = "", ref_id: str 
     conn = db.connect()
     try:
         conn.execute("INSERT INTO activity_feed(system,event_type,title,status,ref_id,created_at) VALUES (?,?,?,?,?,?)",
-                     (system, event_type, title, status, ref_id, _now()))
+                     (system, event_type, clean(title, 300), status, ref_id, _now()))
         conn.commit()
     finally:
         conn.close()

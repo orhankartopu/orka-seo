@@ -27,3 +27,6 @@ shared/.net_audit.log
 shared/.pair_attempts.json
 shared/.devices.lock
 shared/*.tmp
+# dondurulmus log yedekleri
+*.log.[0-9]*
+shared/.net_audit.log.1

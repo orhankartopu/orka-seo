@@ -15,10 +15,12 @@ import json
 import os
 import uuid
 
+from .redact import clean
 from .. import db
 from ..config import settings
 from . import audit, notifications, event_bus
 
+MAX_RETRY_LIMIT = 3  # DB'deki deger ne olursa olsun ust sinir
 CIRCUIT_THRESHOLD = 3          # ardışık bu kadar başarısızlık → devre açılır (durur)
 _STALE_LOCK_SECONDS = 900      # bu kadar süredir 'running' kilitli iş bayat sayılır (restart recovery)
 
@@ -220,6 +222,9 @@ def run_job(job_type: str, *, worker_id: str = "w1", force: bool = False) -> dic
     job = get_job(job_type)
     if not job:
         return {"job_type": job_type, "status": "not_found"}
+    if _kill_switch_engaged():  # elle tetikleme (force) de kill-switch'i aşamaz
+        audit.log("system", "scheduler_halted_killswitch", "job", job_type, "system", "emergency_stop aktif")
+        return {"job_type": job_type, "status": "skipped", "reason": "kill_switch"}
     if not force and (job["circuit_open"] or not job["enabled"]):
         return {"job_type": job_type, "status": "skipped", "reason": "disabled_or_circuit_open"}
     if not claim_job(job["id"], worker_id):
@@ -232,9 +237,11 @@ def run_job(job_type: str, *, worker_id: str = "w1", force: bool = False) -> dic
         return {"job_type": job_type, "status": "failed", "error": "handler yok"}
 
     timeout = job["timeout_seconds"] or 60
-    retry_limit = job["retry_limit"] or 0
+    retry_limit = min(job["retry_limit"] or 0, MAX_RETRY_LIMIT)
     last_error = None
     for attempt in range(1, retry_limit + 2):
+        if attempt > 1 and _kill_switch_engaged():
+            break
         started = _now()
         t0 = _now_dt()
         ex = concurrent.futures.ThreadPoolExecutor(max_workers=1)
@@ -252,9 +259,10 @@ def run_job(job_type: str, *, worker_id: str = "w1", force: bool = False) -> dic
             last_error = f"timeout>{timeout}s"
             _record_run(job_type, "timeout", started, _now(), round(dur, 1), attempt, last_error, None, worker_id)
             ex.shutdown(wait=False)  # bayat thread'i bloke etmeden bırak
+            break  # thread durdurulamaz; yeniden deneme aynı işi paralel çalıştırırdı
         except Exception as exc:
             dur = (_now_dt() - t0).total_seconds() * 1000
-            last_error = str(exc)
+            last_error = clean(exc, 400)
             _record_run(job_type, "failed", started, _now(), round(dur, 1), attempt, last_error, None, worker_id)
             ex.shutdown(wait=False)
     final_status = "timeout" if (last_error or "").startswith("timeout") else "failed"
@@ -264,13 +272,9 @@ def run_job(job_type: str, *, worker_id: str = "w1", force: bool = False) -> dic
 
 
 def _kill_switch_engaged() -> bool:
-    """autonomy emergency_stop → scheduler durur. Okunamıyorsa (seed yok) read-only olduğundan devam eder."""
-    try:
-        from . import autonomy
-        st = autonomy.get_state()
-        return bool(st.get("emergency_stop"))
-    except Exception:
-        return False
+    """autonomy emergency_stop → scheduler durur. Durum okunamıyorsa da durur (fail-closed)."""
+    from . import autonomy
+    return autonomy.kill_switch_engaged()
 
 
 def tick(worker_id: str = "w1", *, allowlist: set | None = None) -> dict:

@@ -9,6 +9,7 @@ Analizler yerel Ollama modeliyle yapilir. Servis yalnizca 127.0.0.1.
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
@@ -156,9 +157,10 @@ app = FastAPI(title="AI SEO Analyzer", version="0.1.0")
 # CORS yalnizca yerel kaynaklar icin (mobil/web komuta merkezi loopback'ten erisir).
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=netsec_mod.CORS_ORIGIN_REGEX,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=netsec_mod.CORS_ORIGINS,
+    allow_methods=netsec_mod.CORS_METHODS,
+    allow_headers=netsec_mod.CORS_HEADERS,
+    allow_credentials=False,
 )
 
 # LAN erişim kapısı: loopback her zaman serbest; LAN istemcileri yalnız LAN mode açıkken,
@@ -169,7 +171,8 @@ _PUBLIC_LAN_PATHS = {"/net/status", "/net/pair", "/health", "/"}
 @app.middleware("http")
 async def _lan_guard(request: Request, call_next):
     ip = request.client.host if request.client else None
-    problem = netsec_mod.browser_guard(request.method, request.headers.get("host"), request.headers.get("origin"))
+    problem = netsec_mod.browser_guard(request.method, request.headers.get("host"), request.headers.get("origin"),
+                                  request.headers.get("referer"), request.headers.get("sec-fetch-site"))
     if problem:
         netsec_mod.net_audit("blocked_" + problem, f"{ip} {request.url.path}")
         return JSONResponse({"detail": "İstek kaynağı reddedildi."}, status_code=403)
@@ -192,6 +195,25 @@ async def _lan_guard(request: Request, call_next):
         return await call_next(request)
     netsec_mod.net_audit("auth_failed", f"{ip} {path}")
     return JSONResponse({"detail": "Cihaz doğrulanmadı; önce eşleştirin."}, status_code=401)
+
+
+@app.middleware("http")
+async def _http_hardening(request: Request, call_next):
+    status = netsec_mod.body_problem(request.method, request.headers)
+    if status:
+        response = JSONResponse({"detail": "İstek gövdesi reddedildi."}, status_code=status)
+    else:
+        response = await call_next(request)
+    for key, value in netsec_mod.SECURITY_HEADERS.items():
+        response.headers.setdefault(key, value)
+    return response
+
+
+@app.exception_handler(sqlite3.Error)
+async def _db_error_handler(request: Request, exc: sqlite3.Error) -> JSONResponse:
+    # ayrinti (sorgu, yol) istemciye ya da loga yazilmaz; yalniz hata turu
+    netsec_mod.net_audit("db_error", f"{type(exc).__name__} {request.url.path}")
+    return JSONResponse({"detail": "Veritabanı hatası."}, status_code=500)
 
 
 # Phase 23 (F4): bozuk JSON gövdesi → temiz 400 (500 yerine). Stack trace sızdırmaz.
@@ -265,8 +287,15 @@ def _safe_csv(filename: str) -> Path:
     return path
 
 
+def _anonymous_lan(request: Request) -> bool:
+    ip = request.client.host if request.client else None
+    return not netsec_mod.is_loopback(ip) and not netsec_mod.verify_token(request.headers.get("X-Device-Token"))
+
+
 @app.get("/")
-async def root() -> dict:
+async def root(request: Request) -> dict:
+    if _anonymous_lan(request):
+        return {"service": "ai-seo-analyzer"}
     return {"service": "ai-seo-analyzer", "target": settings.TARGET_SITE,
             "data_dir": str(settings.DATA_DIR), "ui": "/ui",
             "endpoints": ["/health", "/import/search-console", "/import/analytics",
@@ -274,7 +303,9 @@ async def root() -> dict:
 
 
 @app.get("/health")
-async def health() -> dict:
+async def health(request: Request) -> dict:
+    if _anonymous_lan(request):
+        return {"status": "ok"}
     return {"status": "ok", "target": settings.TARGET_SITE,
             "search_console_rows": repo.search_console.summary()["rows"],
             "analytics_rows": repo.analytics.summary()["rows"],
@@ -3509,11 +3540,13 @@ async def gsc_sync(request: Request, days: int = 7) -> dict:
     ip = request.client.host if request.client else None
     if not netsec_mod.is_loopback(ip):
         raise HTTPException(403, "GSC sync yalniz Mac uzerinden tetiklenebilir.")
-    from . import gsc_api
+    from . import google_oauth, gsc_api
     try:
         return gsc_api.sync(days=max(1, min(days, 90)))
     except FileNotFoundError as exc:
         raise HTTPException(409, str(exc)) from exc
+    except (gsc_api.GSCError, google_oauth.OAuthError) as exc:
+        raise HTTPException(502, str(exc)) from exc
 
 
 @app.get("/geo/ai-crawler-audit")

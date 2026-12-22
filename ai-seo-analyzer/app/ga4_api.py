@@ -16,12 +16,16 @@ KULLANICININ BIR KEZ YAPACAGI KURULUM:
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
+
+from . import google_oauth
 
 SCOPES = ["https://www.googleapis.com/auth/analytics.readonly"]
 _ORACLE_DIR = Path(os.getenv("ORACLE_HOME") or (Path.home() / ".oracle"))
 CLIENT_SECRET = _ORACLE_DIR / "gsc_client_secret.json"   # GSC ile paylasilabilir
 TOKEN_PATH = _ORACLE_DIR / "ga4_token.json"
+API_ATTEMPTS = 3
 
 # Referer host alt-dizesi → AI kaynagi (GA4 sessionSource degerlerinde aranir).
 AI_SOURCES = [
@@ -55,28 +59,19 @@ def authorize() -> dict:
     """Bir kez: tarayicida OAuth onayi (analytics.readonly), refresh token'i yerele yazar (CLI'den cagir)."""
     if not CLIENT_SECRET.exists():
         raise FileNotFoundError(f"OAuth client secret yok: {CLIENT_SECRET}")
-    from google_auth_oauthlib.flow import InstalledAppFlow  # type: ignore
-    _ORACLE_DIR.mkdir(parents=True, exist_ok=True)
-    flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
-    creds = flow.run_local_server(port=0)
-    TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
-    try:
-        os.chmod(TOKEN_PATH, 0o600)
-    except OSError:
-        pass
+    google_oauth.authorize(CLIENT_SECRET, TOKEN_PATH, SCOPES)
     return {"ok": True, "token_saved": str(TOKEN_PATH)}
 
 
+def disconnect() -> dict:
+    """GA4 bağlantısını keser: Google'da iptal dener, yerel token'ı siler."""
+    return google_oauth.disconnect(TOKEN_PATH)
+
+
 def _token() -> str:
-    from google.oauth2.credentials import Credentials  # type: ignore
-    from google.auth.transport.requests import Request  # type: ignore
     if not TOKEN_PATH.exists():
         raise FileNotFoundError("Token yok; once `python -m app.ga4_auth`.")
-    creds = Credentials.from_authorized_user_file(str(TOKEN_PATH), SCOPES)
-    if not creds.valid and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
-    return creds.token
+    return google_oauth.load_credentials(TOKEN_PATH, SCOPES).token
 
 
 def fetch_ai_referrals(days: int = 28) -> dict:
@@ -85,10 +80,14 @@ def fetch_ai_referrals(days: int = 28) -> dict:
     prop = _property()
     if not prop:
         return {"status": "not_configured", "hint": status()["setup"]}
+    if not (prop.isascii() and prop.isdigit()):
+        return {"status": "error", "detail": "ORACLE_GA4_PROPERTY yalniz rakam olmali."}
     try:
         tok = _token()
     except FileNotFoundError as exc:
         return {"status": "not_configured", "hint": str(exc)}
+    except google_oauth.OAuthError as exc:
+        return {"status": "error", "detail": str(exc)}
     import httpx
     url = f"https://analyticsdata.googleapis.com/v1beta/properties/{prop}:runReport"
     body = {
@@ -99,12 +98,21 @@ def fetch_ai_referrals(days: int = 28) -> dict:
     }
     try:
         with httpx.Client(timeout=15.0) as c:
-            r = c.post(url, json=body, headers={"Authorization": f"Bearer {tok}"})
+            for attempt in range(API_ATTEMPTS):
+                r = c.post(url, json=body, headers={"Authorization": f"Bearer {tok}"})
+                if r.status_code not in (429, 500, 502, 503) or attempt == API_ATTEMPTS - 1:
+                    break
+                time.sleep(2 ** attempt)
     except httpx.HTTPError as exc:
         return {"status": "error", "detail": f"{type(exc).__name__}"}
     if r.status_code != 200:
-        return {"status": "error", "http": r.status_code, "detail": r.text[:200]}
-    data = r.json()
+        # Google gövdesi aynen yansıtılmaz.
+        detail = "quota_exceeded" if r.status_code == 429 else "api_error"
+        return {"status": "error", "http": r.status_code, "detail": detail}
+    try:
+        data = r.json()
+    except ValueError:
+        return {"status": "error", "detail": "gecersiz_yanit"}
     ref: dict[str, dict] = {}
     total_sessions = 0
     for row in data.get("rows", []):

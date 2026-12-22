@@ -30,6 +30,9 @@
     <!-- LACC run-lan.sh Ollama kapaliysa exit 1 verir; throttle crash-loop'u yavaslatir, Ollama acilinca kendini toparlar. -->
     <key>ThrottleInterval</key><integer>15</integer>
 
+    <!-- 63 = 0077: log ve calisma dosyalari yalniz sahibine okunur. -->
+    <key>Umask</key><integer>63</integer>
+
     <key>StandardOutPath</key>
     <string>/Users/orhan/Library/Logs/OracleOne/lacc.out.log</string>
     <key>StandardErrorPath</key>

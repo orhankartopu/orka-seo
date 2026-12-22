@@ -19,6 +19,7 @@ import json
 import uuid
 from datetime import datetime, timezone, timedelta
 
+from .redact import clean
 from .. import db
 from ..config import PROJECT_DIR
 from . import (audit, autonomy, weakness_opportunity as wo, improvement_lab as lab,
@@ -92,6 +93,7 @@ def _git_head() -> str:
 
 # ================= EVENT / TRANSITION (immutable) =================
 def _event(cid: str, event_type: str, actor: str = "system", detail: str = "") -> None:
+    detail = clean(detail, 400)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO evolution_events(cycle_id,event_type,actor,detail,created_at) "

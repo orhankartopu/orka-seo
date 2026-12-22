@@ -108,7 +108,7 @@ def _embed_batch(queries: list[str]) -> list | None:
         import httpx
         from ..config import settings
         vecs = []
-        with httpx.Client(timeout=15) as c:
+        with httpx.Client(timeout=15, trust_env=False) as c:
             for q in queries:
                 r = c.post(f"{settings.OLLAMA_URL}/api/embeddings", json={"model": "bge-m3", "prompt": q})
                 r.raise_for_status()

@@ -15,6 +15,7 @@ import httpx
 
 from .. import db
 from . import activity, notifications, bridge_auth
+from .redact import redact
 
 LACC_URL = "http://127.0.0.1:8000"
 
@@ -24,7 +25,7 @@ def _now() -> str:
 
 
 def _dedup(summary: str) -> str:
-    return hashlib.sha1(summary.strip().lower().encode()).hexdigest()[:16]
+    return hashlib.sha1(summary.strip().lower().encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 async def send(summary: str, task_type: str = "analysis", target_agent: str | None = None,
@@ -48,7 +49,7 @@ async def send(summary: str, task_type: str = "analysis", target_agent: str | No
 
     # LACC ayakta mi?
     try:
-        async with httpx.AsyncClient(timeout=5) as c:
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as c:
             p = await c.get(f"{LACC_URL}/bridge/ping")
             p.raise_for_status()
     except httpx.HTTPError:
@@ -60,7 +61,7 @@ async def send(summary: str, task_type: str = "analysis", target_agent: str | No
 
     _update(tid, "running")
     try:
-        async with httpx.AsyncClient(timeout=180) as c:
+        async with httpx.AsyncClient(timeout=180, trust_env=False) as c:
             r = await c.post(f"{LACC_URL}/bridge/task",
                              json={"summary": summary, "source_project": "ai-seo-analyzer",
                                    "task_type": task_type, "target_agent": target_agent},
@@ -76,14 +77,15 @@ async def send(summary: str, task_type: str = "analysis", target_agent: str | No
         _update(tid, "error", error=str(exc))
         notifications.notify("agent_fail", "Control Center görevi başarısız", str(exc),
                              priority="high", category="bridge", ref_type="cross_task", ref_id=tid)
-        return {"task_id": tid, "status": "error", "error": str(exc)}
+        return {"task_id": tid, "status": "error", "error": redact(exc)}
 
 
 def _update(tid: str, status: str, result: str | None = None, error: str | None = None) -> None:
     conn = db.connect()
     try:
         conn.execute("UPDATE cross_tasks SET status=?, result=COALESCE(?,result), error=COALESCE(?,error), updated_at=? WHERE id=?",
-                     (status, result, error, _now(), tid))
+                     (status, redact(result) if result is not None else None,
+                      redact(error) if error is not None else None, _now(), tid))
         conn.commit()
     finally:
         conn.close()
@@ -115,7 +117,7 @@ async def accept(summary: str, source_project: str = "local-ai-control-center",
                 "routed_to": r.get("routed_to"), "result": r["output"]}
     except Exception as exc:
         _update(tid, "error", error=str(exc))
-        return {"accepted": True, "task_id": tid, "status": "error", "error": str(exc)}
+        return {"accepted": True, "task_id": tid, "status": "error", "error": redact(exc)}
 
 
 def list_tasks(limit: int = 50) -> list[dict]:

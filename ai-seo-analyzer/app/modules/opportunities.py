@@ -38,7 +38,7 @@ def _now() -> str:
 
 
 def _dedup(*parts: str) -> str:
-    return hashlib.sha1("|".join(p.lower() for p in parts if p).encode()).hexdigest()[:16]
+    return hashlib.sha1("|".join(p.lower() for p in parts if p).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def _impact_from_impr(impr: int) -> int:

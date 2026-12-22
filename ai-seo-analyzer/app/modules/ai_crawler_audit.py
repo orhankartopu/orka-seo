@@ -11,7 +11,7 @@ from __future__ import annotations
 import httpx
 
 from ..config import settings
-from ..net_guard import assert_url_safe, SSRFBlocked
+from ..net_guard import safe_client, safe_get, SSRFBlocked
 
 # Izlenen AI/arama botlari + amaci. (UA, aciklama, kategori)
 AI_BOTS = [
@@ -80,13 +80,10 @@ def _blocked_root(groups: dict, ua: str) -> tuple[bool, str]:
 
 def _get(client: httpx.Client, url: str) -> tuple[int | None, str]:
     try:
-        assert_url_safe(url)
-    except SSRFBlocked:
-        return (None, "")
-    try:
-        r = client.get(url, follow_redirects=True)
+        # her yönlendirme adımı SSRF denetiminden geçer
+        r = safe_get(client, url, follow_redirects=True, max_bytes=1024 * 1024)
         return (r.status_code, r.text if r.status_code == 200 else "")
-    except httpx.HTTPError:
+    except (httpx.HTTPError, SSRFBlocked):
         return (None, "")
 
 
@@ -95,7 +92,7 @@ def audit(site: str | None = None) -> dict:
     Senkron: hem FastAPI endpoint (threadpool) hem opportunity scan() icinden guvenle cagrilabilir."""
     site = (site or settings.TARGET_SITE).strip().replace("https://", "").replace("http://", "").strip("/")
     base = f"https://{site}"
-    with httpx.Client(timeout=8.0, headers={"User-Agent": "OracleONE-AICrawlerAudit/1.0"}) as client:
+    with safe_client(timeout=8.0, headers={"User-Agent": "OracleONE-AICrawlerAudit/1.0"}) as client:
         rc, robots = _get(client, f"{base}/robots.txt")
         lc, _llms = _get(client, f"{base}/llms.txt")
 

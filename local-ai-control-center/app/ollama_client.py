@@ -43,7 +43,7 @@ class OllamaClient:
 
     async def version(self) -> str:
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
                 r = await client.get(f"{self.base_url}/api/version")
                 r.raise_for_status()
                 return r.json().get("version", "bilinmiyor")
@@ -52,7 +52,7 @@ class OllamaClient:
 
     async def list_models(self) -> list[dict]:
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
                 r = await client.get(f"{self.base_url}/api/tags")
                 r.raise_for_status()
                 return r.json().get("models", [])
@@ -68,7 +68,7 @@ class OllamaClient:
 
     async def show_model(self, model: str) -> dict:
         try:
-            async with httpx.AsyncClient(timeout=15) as client:
+            async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
                 r = await client.post(f"{self.base_url}/api/show", json={"model": model})
                 r.raise_for_status()
                 data = r.json()
@@ -102,7 +102,7 @@ class OllamaClient:
                 payload["options"] = opts
         try:
             async with _model_sem:  # kontrollü serileştirme (thrash önleme)
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as client:
                     r = await client.post(f"{self.base_url}/api/chat", json=payload)
                     r.raise_for_status()
                     data = r.json()
@@ -124,7 +124,7 @@ class OllamaClient:
         """Yerel embedding modeliyle metin vektoru (dis API yok)."""
         try:
             async with _model_sem:  # kontrollü serileştirme (thrash önleme)
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as client:
                     r = await client.post(f"{self.base_url}/api/embeddings",
                                           json={"model": model, "prompt": text})
                     r.raise_for_status()

@@ -10,6 +10,9 @@ from . import ga4_api
 
 
 def main() -> None:
+    if "--disconnect" in sys.argv:
+        print("OK:", ga4_api.disconnect())
+        return
     if "--test" in sys.argv:
         print(json.dumps(ga4_api.fetch_ai_referrals(), ensure_ascii=False, default=str))
         return

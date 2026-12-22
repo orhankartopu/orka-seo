@@ -3,8 +3,19 @@
 # launchd StartInterval=300 ile her 5 dakikada bir calisir. Dusen servisi launchctl ile yeniden baslatir.
 # NOT: Ollama'ya dokunmaz (brew services yonetir); yalniz raporlar.
 set -u
+umask 077
 LOG="$HOME/Library/Logs/OracleOne/watchdog.log"
 mkdir -p "$(dirname "$LOG")"
+
+# Log izinleri 0600 + boyuta gore dondurme (5 MB, 3 yedek; kopyala+bosalt).
+for f in "$(dirname "$LOG")"/*.log; do
+  [ -f "$f" ] || continue
+  chmod 600 "$f"
+  [ "$(wc -c <"$f")" -gt 5242880 ] || continue
+  [ -f "$f.2" ] && mv -f "$f.2" "$f.3"
+  [ -f "$f.1" ] && mv -f "$f.1" "$f.2"
+  cp -p "$f" "$f.1" && : >"$f"
+done
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 UID_NUM="$(id -u)"
 

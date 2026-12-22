@@ -156,7 +156,7 @@ def _detect() -> list[dict]:
 def _evidence_key(ev: dict) -> str:
     """dedup_key'e kanıt imzası ekler → aynı koşul tekrar sunulmaz; YENİ KANIT gelince yeniden değerlendirilir."""
     import hashlib
-    sig = hashlib.sha1(json.dumps(ev.get("evidence"), sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8]
+    sig = hashlib.sha1(json.dumps(ev.get("evidence"), sort_keys=True, ensure_ascii=False).encode(), usedforsecurity=False).hexdigest()[:8]
     return f"{ev['dedup_key']}:{sig}"
 
 

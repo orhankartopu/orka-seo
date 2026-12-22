@@ -20,6 +20,7 @@ from pathlib import Path
 
 from .. import config, db
 from . import audit, autonomy, backup, version_manager as vm
+from .redact import clean as _clean_detail
 
 ROLLBACK_STEPS = ["ROLLBACK_REQUESTED", "PRECHECK", "BACKUP_CURRENT_STATE", "RESTORE_PREVIOUS_VERSION",
                   "RESTORE_DATABASE", "VERIFY_INTEGRITY", "POST_ROLLBACK_CHECK"]
@@ -41,10 +42,11 @@ def _loads(v, d=None):
 
 
 def _event(ref_id, event_type, actor="system", detail=""):
+    detail = _clean_detail(detail, 400)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO version_events(ref_type,ref_id,event_type,actor,detail,created_at) "
-                     "VALUES (?,?,?,?,?,?)", ("rollback", ref_id, event_type, actor, detail[:400], _now()))
+                     "VALUES (?,?,?,?,?,?)", ("rollback", ref_id, event_type, actor, detail, _now()))
         conn.commit()
     finally:
         conn.close()
@@ -52,10 +54,7 @@ def _event(ref_id, event_type, actor="system", detail=""):
 
 
 def _backup_record(backup_id: str) -> dict | None:
-    for b in backup.list_backups():
-        if b["id"] == backup_id:
-            return b
-    return None
+    return backup.get(backup_id)
 
 
 def _backup_file(backup_id: str, label: str = "seo") -> Path | None:
@@ -142,7 +141,7 @@ def verify_restore_isolated(backup_id: str, label: str = "seo") -> dict:
                 "schema_migrations": schema_n, "tables": tbls,
                 "note": "İZOLE doğrulama: gerçek DB değişmedi. Restore mekanizması bu backup için çalışıyor."}
     except sqlite3.Error as exc:
-        return {"ok": False, "error": f"İzole restore hatası: {exc}"}
+        return {"ok": False, "error": f"İzole restore hatası ({type(exc).__name__})."}
     finally:
         import shutil
         shutil.rmtree(tmpdir, ignore_errors=True)

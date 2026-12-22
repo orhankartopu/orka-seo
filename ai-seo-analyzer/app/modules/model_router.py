@@ -31,7 +31,7 @@ _DEFAULT = settings.MODEL  # qwen2.5:3b
 def available_models() -> dict:
     """Yerel Ollama'daki modelleri listeler. Ollama kapalıysa DÜRÜST hata döner (sahte liste yok)."""
     try:
-        r = httpx.get(f"{settings.OLLAMA_URL}/api/tags", timeout=5.0)
+        r = httpx.get(f"{settings.OLLAMA_URL}/api/tags", timeout=5.0, trust_env=False)
         r.raise_for_status()
         tags = [m.get("name") for m in r.json().get("models", [])]
         return {"ok": True, "models": tags, "default": _DEFAULT}

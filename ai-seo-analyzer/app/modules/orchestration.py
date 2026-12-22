@@ -18,9 +18,13 @@ from datetime import datetime, timezone
 from .. import db
 from ..ollama_client import OllamaError, chat_meta
 from . import agents as agents_mod
+from . import audit, autonomy
+from .redact import redact, untrusted
 
 MAX_STEPS = 3
 MAX_RETRY = 1
+MAX_ACTIVE = 3          # ayni anda en fazla is akisi
+MAX_DURATION_S = 600    # bir is akisinin azami suresi
 VALID = {a["key"] for a in agents_mod.SPECIALISTS}
 _tasks: dict[str, asyncio.Task] = {}
 
@@ -54,8 +58,10 @@ async def decompose(goal: str) -> list[dict]:
     steps = []
     if isinstance(arr, list):
         for item in arr[:MAX_STEPS]:
-            agent = (item or {}).get("agent")
-            task = (item or {}).get("task")
+            if not isinstance(item, dict):
+                continue
+            agent = item.get("agent")
+            task = item.get("task")
             if agent in VALID and task:
                 steps.append({"agent": agent, "task": task})
     if not steps:  # guvenli fallback: heuristik tek uzman
@@ -66,14 +72,38 @@ async def decompose(goal: str) -> list[dict]:
 
 def start_workflow(goal: str) -> dict:
     """Workflow'u arka planda baslatir; hemen workflow_id doner (uzun is -> gorev altyapisi)."""
+    reason = None
+    if autonomy.kill_switch_engaged():
+        reason = "Acil durdurma (kill-switch) aktif."
+    elif sum(1 for t in _tasks.values() if not t.done()) >= MAX_ACTIVE:
+        reason = "Aynı anda çalışan iş akışı sınırı dolu."
+    if reason:
+        audit.log("system", "orchestration_rejected", "agent_workflow", None, "system", reason)
+        return {"workflow_id": None, "status": "rejected", "error": reason}
     wid = uuid.uuid4().hex[:12]
+    audit.log("execution", "orchestration_started", "agent_workflow", wid, "user", goal[:200])
     conn = db.connect()
     conn.execute("INSERT INTO agent_workflows(id,goal,status,created_at) VALUES (?,?,?,?)",
-                 (wid, goal, "running", _now()))
+                 (wid, redact(goal), "running", _now()))
     conn.commit()
     conn.close()
-    _tasks[wid] = asyncio.create_task(_execute(wid, goal))
+    _tasks[wid] = asyncio.create_task(_bounded(wid, goal))
     return {"workflow_id": wid, "status": "running"}
+
+
+async def _bounded(wid: str, goal: str) -> dict:
+    try:
+        return await asyncio.wait_for(_execute(wid, goal), MAX_DURATION_S)
+    except asyncio.TimeoutError:
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE agent_workflows SET status=?, result=? WHERE id=?",
+                         ("timeout", "Süre sınırı aşıldı.", wid))
+            conn.commit()
+        finally:
+            conn.close()
+        audit.log("system", "orchestration_timeout", "agent_workflow", wid, "system", "")
+        return {"workflow_id": wid, "status": "timeout"}
 
 
 async def _execute(wid: str, goal: str) -> dict:
@@ -81,6 +111,9 @@ async def _execute(wid: str, goal: str) -> dict:
     step_records = []
     outputs = []
     for idx, step in enumerate(plan[:MAX_STEPS]):
+        if autonomy.kill_switch_engaged():
+            audit.log("system", "orchestration_halted_killswitch", "agent_workflow", wid, "system", "")
+            break
         attempt, ok, out = 0, False, ""
         while attempt <= MAX_RETRY and not ok:
             attempt += 1
@@ -97,12 +130,15 @@ async def _execute(wid: str, goal: str) -> dict:
 
     # Birlestirme (synthesis)
     combined = ""
+    halted = autonomy.kill_switch_engaged()
     try:
+        if halted:
+            raise OllamaError("kill-switch aktif")
         synth = await chat_meta(
-            "Alt görev çıktıları:\n" + "\n\n".join(outputs) +
+            "Alt görev çıktıları:\n" + untrusted("\n\n".join(outputs), "ajan") +
             f"\n\nHedef: {goal}\n\nBu çıktıları çelişkileri belirterek birleştir ve 5 maddelik nihai öneri ver.",
             system="Sen bir SEO orkestratörüsün. Kısa, net, Türkçe birleştirilmiş sonuç ver.")
-        combined = synth["text"]
+        combined = redact(synth["text"])
     except OllamaError as exc:
         combined = f"Birleştirme yapılamadı: {exc}"
 
@@ -114,7 +150,7 @@ async def _execute(wid: str, goal: str) -> dict:
                 "VALUES (?,?,?,?,?,?,?,?)",
                 (wid, s["step_index"], s["agent_key"], s["task"], s["output"], s["status"], s["attempts"], _now()))
         conn.execute("UPDATE agent_workflows SET status=?, steps=?, result=? WHERE id=?",
-                     ("done", len(step_records), combined, wid))
+                     ("halted" if halted else "done", len(step_records), combined, wid))
         conn.commit()
     finally:
         conn.close()

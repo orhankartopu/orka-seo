@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from .. import repositories as repo
 from ..ollama_client import OllamaError, chat_meta
+from . import audit, autonomy
 from . import content as content_mod
 from . import technical as technical_mod
+from .redact import redact, untrusted
 
 # key -> tanim
 SPECIALISTS = [
@@ -102,13 +104,18 @@ async def run_agent(key: str, task: str) -> dict:
     defn = repo.agents.get_def(key)
     if not defn:
         raise ValueError(f"Ajan yok: {key}")
-    rid = repo.agents.start_run(key, task, "qwen2.5:3b")
-    prompt = f"Gorev: {task}\n\nİlgili veriler:\n{_context_for(key)}"
+    if autonomy.kill_switch_engaged():
+        audit.log("ai", "agent_blocked_killswitch", "agent", key, "system", "emergency_stop aktif")
+        raise OllamaError("Acil durdurma (kill-switch) aktif; ajan çalıştırılmadı.")
+    rid = repo.agents.start_run(key, redact(task), "qwen2.5:3b")
+    audit.log("ai", "agent_run", "agent", key, "system", f"run={rid}")
+    prompt = f"Gorev: {task}\n\nİlgili veriler:\n{untrusted(_context_for(key), 'seo')}"
     try:
         res = await chat_meta(prompt, system=defn["system_prompt"])
     except OllamaError as exc:
-        repo.agents.finish_run(rid, "", 0, 0, status="error", error=str(exc))
+        repo.agents.finish_run(rid, "", 0, 0, status="error", error=redact(exc))
         raise
+    res["text"] = redact(res["text"])
     repo.agents.finish_run(rid, res["text"], res["duration_ms"], res["tokens"])
     _log(key, res["model"], task)
     return {"run_id": rid, "agent": key, "agent_name": defn["name"],
@@ -132,7 +139,7 @@ def _log(source: str, model: str, task: str) -> None:
     try:
         from datetime import datetime, timezone
         conn.execute("INSERT INTO analysis_log(source,model,analysis_version,evidence,created_at) VALUES (?,?,?,?,?)",
-                     (f"agent:{source}", model, ANALYSIS_VERSION, json.dumps({"task": task}, ensure_ascii=False),
+                     (f"agent:{source}", model, ANALYSIS_VERSION, json.dumps({"task": redact(task)}, ensure_ascii=False),
                       datetime.now(timezone.utc).isoformat()))
         conn.commit()
     finally:

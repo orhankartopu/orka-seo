@@ -9,6 +9,7 @@ Baglam, modele gonderilecek mesaj listesini kurar: kalici hafiza + son mesajlar.
 from __future__ import annotations
 
 from .. import repositories as repo
+from ..redact import UNTRUSTED_RULE, untrusted
 
 HISTORY_LIMIT = 12  # baglama katilacak son mesaj sayisi
 
@@ -41,7 +42,8 @@ class MemoryManager:
         sys_parts = [system] if system else []
         if persistent:
             facts = "; ".join(f"{m['key']}={m['value']}" for m in persistent)
-            sys_parts.append(f"Kullanici hakkinda kalici bilgiler: {facts}")
+            sys_parts.append(f"{UNTRUSTED_RULE}\nKullanici hakkinda kalici bilgiler:\n"
+                             f"{untrusted(facts, 'hafiza')}")
         if sys_parts:
             messages.append({"role": "system", "content": "\n".join(sys_parts)})
 

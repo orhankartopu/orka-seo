@@ -31,6 +31,9 @@
     </dict>
     <key>ThrottleInterval</key><integer>10</integer>
 
+    <!-- 63 = 0077: log ve calisma dosyalari yalniz sahibine okunur. -->
+    <key>Umask</key><integer>63</integer>
+
     <key>StandardOutPath</key>
     <string>/Users/orhan/Library/Logs/OracleOne/seo.out.log</string>
     <key>StandardErrorPath</key>

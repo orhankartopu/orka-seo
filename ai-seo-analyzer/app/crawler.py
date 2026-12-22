@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urldefrag, urljoin, urlparse, urlunparse
@@ -20,12 +21,17 @@ from urllib.parse import urldefrag, urljoin, urlparse, urlunparse
 import httpx
 
 from . import db
-from .net_guard import assert_url_safe, SSRFBlocked
+from .net_guard import assert_url_safe, asafe_get, safe_async_client, SSRFBlocked
 
 USER_AGENT = "OrhanSEOAnalyzer/0.1 (+local; research)"
 DEFAULT_MAX_PAGES = 25
 FETCH_TIMEOUT = 15.0
 POLITE_DELAY = 0.3
+MAX_PAGES_LIMIT = 100
+MAX_LINKS_PER_PAGE = 2000
+MAX_CRAWL_SECONDS = 900
+MAX_CONCURRENT_CRAWLS = 2
+_active_crawls = 0
 
 
 def _now() -> str:
@@ -178,8 +184,8 @@ async def _fetch(client: httpx.AsyncClient, url: str) -> dict:
     except SSRFBlocked as exc:
         return {"status": None, "error": f"SSRF engellendi: {exc}", "html": None, "redirect_to": None, "url": url}
     try:
-        r = await client.get(url, follow_redirects=False)
-    except httpx.HTTPError as exc:
+        r = await asafe_get(client, url)
+    except (httpx.HTTPError, SSRFBlocked) as exc:
         return {"status": None, "error": str(exc), "html": None, "redirect_to": None, "url": url}
     redirect_to = None
     if r.is_redirect or r.status_code in (301, 302, 307, 308):
@@ -192,6 +198,17 @@ async def _fetch(client: httpx.AsyncClient, url: str) -> dict:
 async def crawl_site(start_url: str, max_pages: int = DEFAULT_MAX_PAGES,
                      site: str = "self", check_links: bool = True) -> dict:
     """Ayni alan adinda BFS tarama; pages/crawl_links tablolarina yazar."""
+    global _active_crawls
+    if _active_crawls >= MAX_CONCURRENT_CRAWLS:
+        raise RuntimeError("Eşzamanlı tarama sınırı dolu; süren tarama bitince tekrar deneyin.")
+    _active_crawls += 1
+    try:
+        return await _crawl_site(start_url, min(max_pages, MAX_PAGES_LIMIT), site, check_links)
+    finally:
+        _active_crawls -= 1
+
+
+async def _crawl_site(start_url: str, max_pages: int, site: str, check_links: bool) -> dict:
     if not start_url.startswith("http"):
         start_url = "https://" + start_url
     assert_url_safe(start_url)  # SSRF: başlangıç URL'si loopback/özel ağ/metadata olamaz
@@ -204,20 +221,20 @@ async def crawl_site(start_url: str, max_pages: int = DEFAULT_MAX_PAGES,
 
     headers = {"User-Agent": USER_AGENT}
     robots_skipped = 0
-    async with httpx.AsyncClient(timeout=FETCH_TIMEOUT, headers=headers) as client:
+    deadline = time.monotonic() + MAX_CRAWL_SECONDS
+    async with safe_async_client(timeout=FETCH_TIMEOUT, headers=headers) as client:
         # Phase 26: robots.txt disallow kurallarına SAYGI (etik tarama). stdlib robotparser; SSRF-korumalı fetch.
         rp = None
         if os.getenv("SEO_IGNORE_ROBOTS", "0") not in ("1", "true", "True"):
             try:
                 from urllib.robotparser import RobotFileParser
                 robots_url = f"{urlparse(start_url).scheme}://{urlparse(start_url).netloc}/robots.txt"
-                assert_url_safe(robots_url)
-                rb = await client.get(robots_url, follow_redirects=False)
+                rb = await asafe_get(client, robots_url)
                 rp = RobotFileParser()
                 rp.parse(rb.text.splitlines() if rb.status_code == 200 else [])
             except (httpx.HTTPError, SSRFBlocked, Exception):
                 rp = None
-        while queue and len(crawled) < max_pages:
+        while queue and len(crawled) < max_pages and time.monotonic() < deadline:
             url, depth = queue.pop(0)
             if url in seen:
                 continue
@@ -234,8 +251,11 @@ async def crawl_site(start_url: str, max_pages: int = DEFAULT_MAX_PAGES,
                     pass
             # baglantilar
             internal_count = 0
-            for href in ex.links:
-                absu = _norm_url(urljoin(url, href))
+            for href in ex.links[:MAX_LINKS_PER_PAGE]:
+                try:
+                    absu = _norm_url(urljoin(url, href))
+                except ValueError:
+                    continue  # bozuk href taramayı düşürmesin
                 if not absu.startswith("http"):
                     continue
                 is_internal = _domain(absu) == root_domain
@@ -273,13 +293,13 @@ async def crawl_site(start_url: str, max_pages: int = DEFAULT_MAX_PAGES,
         if check_links:
             internal_targets = {to for _, to, isi in all_links if isi}
             known = {p["url"]: p["status"] for p in crawled}
-            to_check = [u for u in internal_targets if u not in known][:40]
+            to_check = [u for u in internal_targets
+                        if u not in known and (rp is None or rp.can_fetch(USER_AGENT, u))][:40]
             link_status: dict[str, int | None] = {}
             for u in to_check:
                 try:
-                    assert_url_safe(u)
                     # follow_redirects=False: bir sayfanın 127.0.0.1'e yönlendirmesini izlemeyiz (SSRF)
-                    r = await client.head(u, follow_redirects=False)
+                    r = await asafe_get(client, u, method="HEAD")
                     link_status[u] = r.status_code
                 except (httpx.HTTPError, SSRFBlocked):
                     link_status[u] = None

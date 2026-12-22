@@ -8,10 +8,31 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
+import math
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from fastapi import HTTPException
+
 from . import db
+
+MAX_CSV_BYTES = 20_000_000
+MAX_CSV_ROWS = 200_000
+MAX_CSV_COLS = 200
+MAX_CSV_CELL = 32_768
+_MAX_INT = 2**53
+
+
+class CsvError(HTTPException, ValueError):
+    """Reddedilen CSV. HTTPException oldugu icin uc noktada 500 yerine 400/413 doner."""
+
+    def __init__(self, detail: str, status_code: int = 400) -> None:
+        super().__init__(status_code=status_code, detail=detail)
+
+    def __str__(self) -> str:
+        return str(self.detail)
 
 
 def _now() -> str:
@@ -43,8 +64,8 @@ def _to_int(v: str | None) -> int:
         return 0
     s = str(v).strip().replace(",", "").replace(" ", "")
     try:
-        return int(float(s or 0))
-    except (ValueError, TypeError):
+        return max(-_MAX_INT, min(_MAX_INT, int(float(s or 0))))
+    except (ValueError, TypeError, OverflowError):
         return 0
 
 
@@ -53,9 +74,10 @@ def _to_float(v: str | None) -> float:
         return 0.0
     s = str(v).strip().replace("%", "").replace(",", ".")
     try:
-        return float(s)
+        f = float(s)
     except ValueError:
         return 0.0
+    return f if math.isfinite(f) else 0.0
 
 
 def _ctr(v: str | None) -> float:
@@ -180,7 +202,38 @@ def import_analytics(path: Path, db_path: Path | None = None) -> int:
 
 
 def _read(path: Path) -> list[dict]:
+    """Sinirli ve dogrulanmis CSV okuma: uzanti, symlink, boyut, gercek icerik, satir/sutun/hucre."""
+    if path.suffix.lower() != ".csv":
+        raise CsvError("Yalnizca .csv dosyalari.")
+    if path.is_symlink():
+        raise CsvError("Sembolik baglanti kabul edilmez.")
     if not path.is_file():
-        raise FileNotFoundError(f"CSV yok: {path}")
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        return list(csv.DictReader(fh))
+        raise FileNotFoundError(f"CSV yok: {path.name}")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as fh:
+        raw = fh.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise CsvError(f"CSV cok buyuk (> {MAX_CSV_BYTES} bayt).", 413)
+    if b"\x00" in raw or raw.startswith((b"PK\x03\x04", b"%PDF-", b"SQLite format 3")):
+        raise CsvError("Dosya metin CSV degil (ikili icerik).")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise CsvError("CSV UTF-8 olmali.") from None
+    rows: list[dict] = []
+    try:
+        reader = csv.DictReader(io.StringIO(text, newline=""))
+        if len(reader.fieldnames or []) > MAX_CSV_COLS:
+            raise CsvError("CSV'de cok fazla sutun.", 413)
+        for row in reader:
+            if len(rows) >= MAX_CSV_ROWS:
+                raise CsvError(f"CSV'de cok fazla satir (> {MAX_CSV_ROWS}).", 413)
+            extra = row.pop(None, None)  # basliktan fazla hucreler
+            if extra and len(extra) > MAX_CSV_COLS:
+                raise CsvError("CSV'de cok fazla sutun.", 413)
+            if any(v is not None and len(v) > MAX_CSV_CELL for v in row.values()):
+                raise CsvError("CSV hucresi cok uzun.", 413)
+            rows.append(row)
+    except csv.Error:
+        raise CsvError("CSV cozumlenemedi.") from None
+    return rows

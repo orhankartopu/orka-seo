@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path, PurePosixPath
 
+from .redact import clean
 from .. import db
 from ..config import PROJECT_DIR, settings
 from . import audit, autonomy, backup, improvement_lab as lab, validation_engine as ve, evolution_controller as ec
@@ -57,6 +58,7 @@ def _loads(v, d=None):
 
 
 def _event(ref_type, ref_id, event_type, actor="system", detail=""):
+    detail = clean(detail, 400)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO version_events(ref_type,ref_id,event_type,actor,detail,created_at) "
@@ -539,7 +541,7 @@ def execute_release(candidate_id: str, actor: str = "user") -> dict:
         step("POST_RELEASE_VERIFY", hc["healthy"], f"{hc['passed']}/{hc['total']}")
         status = "RELEASED" if hc["healthy"] else "ROLLBACK_REQUIRED"
     except Exception as exc:
-        return _release_fail(rid, candidate_id, cand, steps, f"Hata: {exc}", backup_id)
+        return _release_fail(rid, candidate_id, cand, steps, f"Hata: {type(exc).__name__}", backup_id)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO release_runs(id,candidate_id,version_number,status,steps,backup_id,created_at,finalized_at) "
@@ -618,7 +620,7 @@ def health_check(release_run_id: str | None = None) -> dict:
         finally:
             conn.close()
     except Exception as exc:
-        add("database_connectivity", False, str(exc))
+        add("database_connectivity", False, type(exc).__name__)
         add("migration_state", False, "n/a")
     # kritik tablolar
     try:
@@ -629,7 +631,7 @@ def health_check(release_run_id: str | None = None) -> dict:
         finally:
             conn.close()
     except Exception as exc:
-        add("critical_tables", False, str(exc))
+        add("critical_tables", False, type(exc).__name__)
     # config integrity
     add("config_integrity", bool(settings.MODEL) and bool(settings.DB_PATH), settings.MODEL)
     passed = sum(1 for c in checks if c["status"] == "PASS")

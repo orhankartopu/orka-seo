@@ -19,5 +19,5 @@ def _web_search(query: str) -> str:
 
 TOOLS = [
     Tool("web_search", "Web araması arayuzu (henuz bagli degil, ileride eklenecek).",
-         "web", _web_search, "arama sorgusu"),
+         "web", _web_search, "arama sorgusu", level="read"),
 ]

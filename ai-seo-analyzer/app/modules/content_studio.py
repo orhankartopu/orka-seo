@@ -12,6 +12,7 @@ from .. import repositories as repo
 from ..ollama_client import OllamaError, chat_meta
 from . import content as content_mod
 from . import text
+from .redact import untrusted
 
 ASSISTANT_SYSTEM = "Sen deneyimli bir SEO içerik editörüsün. Kısa, uygulanabilir, Türkçe öneriler ver. Mevcut metni silme; öneri/taslak üret."
 
@@ -62,7 +63,7 @@ ACTIONS = {
 async def assist(doc: dict, action: str) -> dict:
     if action not in ACTIONS:
         raise ValueError(f"Bilinmeyen aksiyon: {action}")
-    prompt = f"{_ctx(doc)}\n\nGÖREV: {ACTIONS[action]}"
+    prompt = f"{untrusted(_ctx(doc), 'icerik')}\n\nGÖREV: {ACTIONS[action]}"
     res = await chat_meta(prompt, system=ASSISTANT_SYSTEM)
     return {"action": action, "suggestion": res["text"], "tokens": res["tokens"],
             "duration_ms": res["duration_ms"]}

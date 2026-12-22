@@ -9,9 +9,12 @@ Bu ayrim korunur; AI yorumu deterministik skoru ya da kullanici kararini ezmez.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import os
+import re
+from datetime import datetime, timedelta, timezone
 
 from .. import db
+from .redact import clean
 
 CATEGORIES = ("observed", "deterministic", "ai", "user_decision",
               "execution", "result", "learning", "system")
@@ -19,6 +22,43 @@ CATEGORIES = ("observed", "deterministic", "ai", "user_decision",
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+# IP saklama: ag (net_*) kayitlarindaki IP adresleri bu sureden sonra maskelenir.
+# Kayit silinmez; yalniz IP kaldirilir. Mevcut veri degistigi icin VARSAYILAN KAPALI (0);
+# acmak icin ornegin ORACLE_IP_RETENTION_DAYS=90.
+IP_RETENTION_DAYS = int(os.getenv("ORACLE_IP_RETENTION_DAYS", "0"))
+_IP = re.compile(r"(?<![\w.:])(?:(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){3,7}[0-9a-fA-F]{0,4})(?![\w.:])")
+_last_prune: str | None = None
+
+
+def prune_ips(days: int = IP_RETENTION_DAYS) -> int:
+    """Suresi dolan ag kayitlarindaki IP'leri maskeler; degisen kayit sayisini doner."""
+    if days <= 0:
+        return 0
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    changed = 0
+    conn = db.connect()
+    try:
+        rows = conn.execute("SELECT id,detail FROM audit_log WHERE substr(action,1,4)='net_' AND created_at<?",
+                            (cutoff,)).fetchall()
+        for row in rows:
+            new = _IP.sub("[ip]", row["detail"] or "")
+            if new != (row["detail"] or ""):
+                conn.execute("UPDATE audit_log SET detail=? WHERE id=?", (new, row["id"]))
+                changed += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return changed
+
+
+def _prune_daily() -> None:
+    global _last_prune
+    today = _now()[:10]
+    if _last_prune != today:
+        _last_prune = today
+        prune_ips()
 
 
 def log(category: str, action: str, ref_type: str | None = None, ref_id: str | None = None,
@@ -32,11 +72,15 @@ def log(category: str, action: str, ref_type: str | None = None, ref_id: str | N
             conn.execute(
                 "INSERT INTO audit_log(category,action,ref_type,ref_id,actor,detail,created_at) "
                 "VALUES (?,?,?,?,?,?,?)",
-                (category, action, ref_type, str(ref_id) if ref_id is not None else None,
-                 actor, detail, _now()))
+                (category, clean(action, 100), ref_type, clean(ref_id, 100) if ref_id is not None else None,
+                 clean(actor, 60), clean(detail), _now()))
             conn.commit()
         finally:
             conn.close()
+    except Exception:
+        pass
+    try:
+        _prune_daily()  # ayri blok: budama hatasi denetim kaydini dusurmesin
     except Exception:
         pass
 

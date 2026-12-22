@@ -19,7 +19,7 @@ SEO_URL = "http://127.0.0.1:8100"
 
 
 class BridgeTask(BaseModel):
-    summary: str = Field(..., min_length=2)
+    summary: str = Field(..., min_length=2, max_length=20_000)
     source_project: str = "ai-seo-analyzer"
     task_type: str = "analysis"
     target_agent: str | None = None  # bilgi amacli
@@ -37,7 +37,8 @@ async def accept_task(req: BridgeTask) -> dict:
     Mutasyon ucu: paylasimli X-Bridge-Token gerektirir."""
     prompt = f"[{req.source_project} · {req.task_type}] {req.summary}"
     try:
-        res = await engine.agent.run_task(prompt)
+        # Kopru gorevi web kaynakli metin tasiyabilir: ajan yalniz salt-okuma araci calistirir.
+        res = await engine.agent.run_task(prompt, source="bridge", max_level="read")
     except OllamaError as exc:
         raise HTTPException(503, str(exc)) from exc
     return {
@@ -58,7 +59,7 @@ class ToSeo(BaseModel):
 async def send_to_seo(req: ToSeo) -> dict:
     """LACC -> AI SEO Analyzer gorev gonderir (SEO kapaliysa dayanikli)."""
     try:
-        async with httpx.AsyncClient(timeout=180) as client:
+        async with httpx.AsyncClient(timeout=180, trust_env=False) as client:
             r = await client.post(f"{SEO_URL}/bridge/accept",
                                   json={"summary": req.summary, "source_project": "local-ai-control-center",
                                         "task_type": req.task_type},

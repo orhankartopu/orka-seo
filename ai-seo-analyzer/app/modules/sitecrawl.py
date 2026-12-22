@@ -17,10 +17,13 @@ import httpx
 from .. import db
 from .. import repositories as repo
 from . import siteintel
+from ..net_guard import asafe_get, safe_async_client, SSRFBlocked
 from ..crawler import _Extractor, _domain, _issues, _norm_url, USER_AGENT
 
 DELAY = 0.4
 TIMEOUT = 15.0
+MAX_JOB_URLS = 300
+MAX_ACTIVE_JOBS = 2
 _tasks: dict[str, asyncio.Task] = {}
 
 
@@ -35,8 +38,8 @@ def _disallows(domain: str) -> list[str]:
 
 async def _crawl_one(client: httpx.AsyncClient, url: str) -> dict:
     try:
-        r = await client.get(url, follow_redirects=False)
-    except httpx.HTTPError:
+        r = await asafe_get(client, url)  # sitemap URL'leri dış veridir
+    except (httpx.HTTPError, SSRFBlocked, ValueError):
         return {"url": url, "status": None, "ok": False}
     redirect_to = r.headers.get("location") if r.status_code in (301, 302, 307, 308) else None
     html = r.text if "text/html" in r.headers.get("content-type", "") else None
@@ -89,7 +92,7 @@ def _persist_page(page: dict, run_id: str, ts: str) -> None:
 
 async def _run_job(job_id: str, urls: list[str]) -> None:
     done, failed = 0, 0
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}) as client:
+    async with safe_async_client(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}) as client:
         for url in urls:
             status = repo.crawl_jobs.status_of(job_id)
             if status in ("paused", "canceled"):
@@ -134,8 +137,20 @@ def _sitemap_urls(domain: str, limit: int) -> list[str]:
         conn.close()
 
 
+def _busy() -> bool:
+    return sum(1 for t in _tasks.values() if not t.done()) >= MAX_ACTIVE_JOBS
+
+
+_BUSY_ERROR = "Eşzamanlı toplu tarama sınırı dolu; süren iş bitince tekrar deneyin."
+
+
 async def start(domain: str, limit: int = 50) -> dict:
+    if _busy():
+        return {"error": _BUSY_ERROR}
+    limit = max(1, min(limit, MAX_JOB_URLS))
     dom = siteintel._domain(siteintel._base(domain))
+    if not dom:
+        return {"error": "Geçersiz alan adı."}
     urls = _sitemap_urls(dom, limit)
     if not urls:
         # sitemap yoksa once kesfet
@@ -153,6 +168,10 @@ async def resume(job_id: str) -> dict:
     job = repo.crawl_jobs.get(job_id)
     if not job:
         return {"error": "İş bulunamadı."}
+    if job_id in _tasks and not _tasks[job_id].done():
+        return {"error": "Bu iş zaten çalışıyor."}
+    if _busy():
+        return {"error": _BUSY_ERROR}
     done = _already_crawled(job_id)
     remaining = [u for u in _sitemap_urls(job["domain"], 1000) if _norm_url(u) not in done]
     repo.crawl_jobs.set_status(job_id, "running")

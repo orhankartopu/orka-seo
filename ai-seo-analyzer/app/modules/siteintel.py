@@ -15,11 +15,13 @@ import httpx
 
 from .. import db
 from .. import repositories as repo
-from ..net_guard import assert_url_safe, SSRFBlocked
+from ..net_guard import asafe_get, safe_async_client, SSRFBlocked
 
 UA = "OrhanSEOAnalyzer/0.2 (+local)"
 TIMEOUT = 15.0
 MAX_SITEMAP_URLS = 500
+MAX_SITEMAP_FETCHES = 50
+MAX_SITEMAP_BYTES = 10 * 1024 * 1024
 
 
 def _now() -> str:
@@ -27,21 +29,22 @@ def _now() -> str:
 
 
 def _domain(url: str) -> str:
-    return urlparse(url).netloc.lower().replace("www.", "")
+    try:
+        return urlparse(url).netloc.lower().replace("www.", "")
+    except ValueError:
+        return ""  # bozuk URL hiçbir alan adıyla eşleşmez
 
 
 def _base(domain: str) -> str:
-    if domain.startswith("http"):
+    if domain.startswith(("http://", "https://")):
         return domain.rstrip("/")
     return "https://" + domain.rstrip("/")
 
 
 async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
     try:
-        assert_url_safe(url)  # SSRF: loopback/özel ağ/metadata engellenir
-        # follow_redirects=False: özel ağa yönlendirme izlenmez
-        r = await client.get(url, follow_redirects=False)
-        return r
+        # SSRF denetimli ve boyut sınırlı; yönlendirme izlenmez
+        return await asafe_get(client, url, max_bytes=MAX_SITEMAP_BYTES)
     except (httpx.HTTPError, SSRFBlocked):
         return None
 
@@ -61,9 +64,11 @@ def _parse_robots(text: str) -> dict:
 
 def _parse_sitemap(xml_text: str) -> dict:
     """urlset -> {urls}, sitemapindex -> {children}."""
+    if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
+        return {"urls": [], "children": []}  # sitemap DTD içermez (entity bombası engeli)
     try:
-        root = ET.fromstring(xml_text.encode("utf-8"))
-    except ET.ParseError:
+        root = ET.fromstring(xml_text.encode("utf-8"))  # nosec B314 - DTD yukarida reddedildi
+    except (ET.ParseError, ValueError):
         return {"urls": [], "children": []}
     tag = root.tag.split("}")[-1]
     locs = [e.text.strip() for e in root.iter() if e.tag.split("}")[-1] == "loc" and e.text]
@@ -79,14 +84,14 @@ async def discover(domain: str) -> dict:
     ts = _now()
     robots = {"sitemaps": [], "disallow": []}
     sitemap_locs: list[str] = []
-    async with httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": UA}) as client:
+    async with safe_async_client(timeout=TIMEOUT, headers={"User-Agent": UA}) as client:
         r = await _get(client, base + "/robots.txt")
         if r is not None and r.status_code < 400 and r.text:
             robots = _parse_robots(r.text)
         candidates = list(robots["sitemaps"]) or [base + "/sitemap.xml", base + "/sitemap_index.xml"]
         seen_sm: set[str] = set()
         to_fetch = list(candidates)
-        while to_fetch and len(sitemap_locs) < MAX_SITEMAP_URLS:
+        while to_fetch and len(sitemap_locs) < MAX_SITEMAP_URLS and len(seen_sm) < MAX_SITEMAP_FETCHES:
             sm = to_fetch.pop(0)
             if sm in seen_sm:
                 continue

@@ -90,7 +90,7 @@ def propose_cross_task(summary: str, task_type: str = "analysis") -> dict:
     from .. import db
     tid = uuid.uuid4().hex[:12]
     ts = datetime.now(timezone.utc).isoformat()
-    dk = hashlib.sha1(summary.lower().encode()).hexdigest()[:16]
+    dk = hashlib.sha1(summary.lower().encode(), usedforsecurity=False).hexdigest()[:16]
     conn = db.connect()
     try:
         conn.execute(

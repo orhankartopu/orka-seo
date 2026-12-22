@@ -5,7 +5,9 @@ Tek kullanicili yerel kullanim icin her islem kendi baglantisini acar (basit ve 
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import stat
 from pathlib import Path
 
 from .config import settings
@@ -88,9 +90,32 @@ CREATE INDEX IF NOT EXISTS idx_chunks_doc ON doc_chunks(document_id);
 """
 
 
+_DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
+
+
+def _restrict(path: Path) -> None:
+    """DB yalniz sahibine acik olsun. Yeni dosya 0600 ile olusur; SQLite WAL/SHM'e ayni modu verir."""
+    if str(path) == ":memory:":
+        return
+    try:
+        if path.parent.resolve() == _DEFAULT_DATA_DIR:
+            os.chmod(path.parent, 0o700)
+        # Yalniz YOKSA ac: var olan DB'ye fd acip kapatmak sureç icindeki SQLite kilitlerini dusurur.
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except OSError:
+        pass
+    for name in (str(path), f"{path}-wal", f"{path}-shm"):
+        try:
+            if stat.S_IMODE(os.stat(name).st_mode) & 0o077:
+                os.chmod(name, 0o600)
+        except OSError:
+            pass
+
+
 def connect(db_path: Path | None = None) -> sqlite3.Connection:
     path = db_path or settings.DB_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
+    _restrict(Path(path))
     conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

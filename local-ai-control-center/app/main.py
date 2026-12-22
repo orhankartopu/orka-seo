@@ -11,6 +11,7 @@ Servis yalnizca 127.0.0.1 uzerinde calisir (config.py).
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -41,9 +42,10 @@ app = FastAPI(title="Local AI Control Center", version="0.3.0")
 # CORS yalnizca yerel kaynaklar icin (mobil/web komuta merkezi loopback'ten erisir).
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=netsec.CORS_ORIGIN_REGEX,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=netsec.CORS_ORIGINS,
+    allow_methods=netsec.CORS_METHODS,
+    allow_headers=netsec.CORS_HEADERS,
+    allow_credentials=False,
 )
 
 _PUBLIC_LAN_PATHS = {"/net/status", "/net/pair", "/health", "/"}
@@ -52,7 +54,8 @@ _PUBLIC_LAN_PATHS = {"/net/status", "/net/pair", "/health", "/"}
 @app.middleware("http")
 async def _lan_guard(request: Request, call_next):
     ip = request.client.host if request.client else None
-    problem = netsec.browser_guard(request.method, request.headers.get("host"), request.headers.get("origin"))
+    problem = netsec.browser_guard(request.method, request.headers.get("host"), request.headers.get("origin"),
+                                  request.headers.get("referer"), request.headers.get("sec-fetch-site"))
     if problem:
         netsec.net_audit("blocked_" + problem, f"{ip} {request.url.path}")
         return JSONResponse({"detail": "İstek kaynağı reddedildi."}, status_code=403)
@@ -75,6 +78,25 @@ async def _lan_guard(request: Request, call_next):
         return await call_next(request)
     netsec.net_audit("auth_failed", f"{ip} {path}")
     return JSONResponse({"detail": "Cihaz doğrulanmadı; önce eşleştirin."}, status_code=401)
+
+
+@app.middleware("http")
+async def _http_hardening(request: Request, call_next):
+    status = netsec.body_problem(request.method, request.headers)
+    if status:
+        response = JSONResponse({"detail": "İstek gövdesi reddedildi."}, status_code=status)
+    else:
+        response = await call_next(request)
+    for key, value in netsec.SECURITY_HEADERS.items():
+        response.headers.setdefault(key, value)
+    return response
+
+
+@app.exception_handler(sqlite3.Error)
+async def _db_error_handler(request: Request, exc: sqlite3.Error) -> JSONResponse:
+    # ayrinti (sorgu, yol) istemciye ya da loga yazilmaz; yalniz hata turu
+    netsec.net_audit("db_error", f"{type(exc).__name__} {request.url.path}")
+    return JSONResponse({"detail": "Veritabanı hatası."}, status_code=500)
 
 
 @app.get("/net/status")

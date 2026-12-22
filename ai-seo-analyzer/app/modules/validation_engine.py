@@ -27,6 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 
+from .redact import clean
 from .. import db
 from ..config import PROJECT_DIR
 from . import audit, autonomy, improvement_lab as lab, weakness_opportunity as wo
@@ -118,6 +119,7 @@ def assess_sandbox() -> dict:
 
 # ================= EVENT =================
 def _event(vid: str, event_type: str, actor: str = "system", detail: str = "") -> None:
+    detail = clean(detail, 400)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO validation_events(validation_id,event_type,actor,detail,created_at) "

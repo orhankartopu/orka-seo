@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from . import db
 from . import net_security
 from .config import settings
+from .redact import redact
 from .ollama_client import OllamaClient, OllamaError
 
 # Phase 27: canlı DB bge-m3'e migrate edildi (Türkçe R@5 0.30→0.60, genel 0.875→0.915). Varsayılan
@@ -26,6 +27,8 @@ from .ollama_client import OllamaClient, OllamaError
 EMBED_MODEL = os.getenv("LACC_EMBED_MODEL", "bge-m3")
 CHUNK_SIZE = 900
 CHUNK_OVERLAP = 120
+MAX_TEXT_CHARS = 2_000_000
+MAX_PDF_PAGES = 500
 _client = OllamaClient()
 
 
@@ -37,17 +40,32 @@ def _now() -> str:
 def extract_text(kind: str, raw: bytes) -> str:
     kind = (kind or "").lower().lstrip(".")
     if kind == "pdf":
+        if not raw.startswith(b"%PDF-"):
+            raise ValueError("Icerik PDF degil.")
         try:
             from pypdf import PdfReader
             reader = PdfReader(io.BytesIO(raw))
-            return "\n\n".join((p.extract_text() or "") for p in reader.pages)
+            if len(reader.pages) > MAX_PDF_PAGES:
+                raise ValueError("sayfa siniri")
+            parts, total = [], 0
+            for page in reader.pages:
+                part = page.extract_text() or ""
+                total += len(part)
+                if total > MAX_TEXT_CHARS:
+                    raise ValueError("metin siniri")
+                parts.append(part)
+            return "\n\n".join(parts)
         except Exception as exc:
-            raise ValueError(f"PDF okunamadi: {exc}") from exc
+            raise ValueError(f"PDF okunamadi veya cok buyuk (en cok {MAX_PDF_PAGES} sayfa).") from exc
+    if b"\x00" in raw:
+        raise ValueError("Icerik metin degil (ikili dosya).")
     text = raw.decode("utf-8", errors="replace")
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValueError(f"Metin cok uzun (> {MAX_TEXT_CHARS} karakter).")
     if kind == "json":
         try:
             return json.dumps(json.loads(text), ensure_ascii=False, indent=2)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, RecursionError):
             return text
     return text
 
@@ -119,8 +137,9 @@ async def ingest_sync(name: str, kind: str, text: str, category: str | None = No
     if row and row["content_hash"] == chash:
         return {"status": "unchanged", "id": row["id"], "name": name, "chunks": 0}
     if row:
-        delete_document(row["id"])
+        # Once yenisini ekle, sonra eskiyi sil: embedding hatasi mevcut dokumani yok etmesin.
         res = await ingest(name, kind, text, category, tags, source)
+        delete_document(row["id"])
         res["status"] = "updated"
         return res
     res = await ingest(name, kind, text, category, tags, source)
@@ -431,14 +450,22 @@ _COLL_LABEL = {"ORHAN_BRAND_KNOWLEDGE": "MARKA", "ORHAN_BLOG_CONTENT": "BLOG",
                "INDUSTRY_INTELLIGENCE_2026_11": "SEKTÖR (ikincil/dış araştırma)"}
 
 
+def _defang(text: str) -> str:
+    """Kaynak metni/adı veri bloğu sınırlayıcısını taklit edemesin ve sır taşımasın."""
+    return redact(re.sub(r"={3,}", "==", str(text)))
+
+
 def _organize_evidence(ordered: list[dict]) -> tuple[str, int]:
     """Kanıtı koleksiyon + tarih etiketiyle [Kaynak N] olarak sun (deterministik). (metin, nötrlenen_satır)."""
     parts, removed = [], 0
     for i, h in enumerate(ordered):
         clean, rm = _sanitize_context(h["text"]); removed += rm
+        clean = _defang(clean)
         coll = _COLL_LABEL.get(h.get("collection") or "", (h.get("collection") or "GENEL"))
         date = f" — tarih {_fmt_date(h['date_ord'])}" if h.get("date_ord", 0) else ""
-        hdr = f"[Kaynak {i+1}] «{coll}» {h['document']} — {h['section'] or 'bölüm ' + str(h['chunk_index'])}{date}"
+        name = _defang(_sanitize_context(h["document"])[0])
+        section = _defang(_sanitize_context(h["section"] or "")[0]) or "bölüm " + str(h["chunk_index"])
+        hdr = f"[Kaynak {i+1}] «{_defang(coll)}» {name} — {section}{date}"
         parts.append(f"{hdr}\n{clean}")
     return "\n\n".join(parts), removed
 
@@ -481,7 +508,7 @@ async def ask(query: str, k: int = 5) -> dict:
                 "grounded": False, "abstained": True, "top_score": top_score, "intent": intent,
                 "sources": [{"document": h["document"], "section": h["section"],
                              "chunk_index": h["chunk_index"], "score": h["score"],
-                             "preview": h["text"][:200]} for h in hits[:3]]}
+                             "preview": redact(h["text"])[:200]} for h in hits[:3]]}
     caveat = (decision == "answer_caveat")
     strong = [h for h in hits if h["score"] >= MIN_GROUNDING_SCORE]
     # kanıt kümesi: güçlü chunk'lar varsa onlar; yoksa (sentez modu) orta-ilgili (semantic≥0.42) havuz.
@@ -520,7 +547,7 @@ async def ask(query: str, k: int = 5) -> dict:
         raise
     gcheck = _validate_grounding(res.content, len(ordered))
     return {
-        "answer": res.content,
+        "answer": redact(res.content),
         "grounded": True,
         "intent": intent,
         "evidence_mode": "strong" if strong else "synthesis",
@@ -533,7 +560,7 @@ async def ask(query: str, k: int = 5) -> dict:
         "sources": [{"document": h["document"], "section": h["section"],
                      "chunk_index": h["chunk_index"], "score": h["score"],
                      "date": _fmt_date(h["date_ord"]) if h.get("date_ord", 0) else None,
-                     "preview": h["text"][:200]} for h in ordered],
+                     "preview": redact(h["text"])[:200]} for h in ordered],
     }
 
 

@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path, PurePosixPath
 
+from .redact import clean, untrusted
 from .. import db, ollama_client
 from ..config import PROJECT_DIR, settings
 from . import audit, autonomy, weakness_opportunity as wo
@@ -160,6 +161,7 @@ def _safe_target(session_id: str, rel_path: str) -> Path:
 
 # ================= EVENT / AUDIT =================
 def _event(session_id: str, event_type: str, actor: str = "system", detail: str = "") -> None:
+    detail = clean(detail, 400)
     conn = db.connect()
     try:
         conn.execute("INSERT INTO improvement_events(session_id,event_type,actor,detail,created_at) "
@@ -415,11 +417,13 @@ def _build_prompt(opp: dict, ctx: dict) -> tuple[str, str]:
     files_ctx = "\n".join(
         f"- {sm.get('path')}: {', '.join(sm.get('signatures', [])[:8])}"
         for sm in ctx.get("summaries", []) if "path" in sm)[:MAX_CONTEXT_CHARS]
-    user = f"""Geliştirme fırsatı: {opp.get('title')}
-Açıklama: {opp.get('description')}
+    files_ctx = untrusted(files_ctx or "(ilgili dosya seçilemedi)", "dosya")
+    brief = untrusted(f"{opp.get('title')}\n{opp.get('description')}", "firsat")
+    user = f"""Geliştirme fırsatı ve açıklaması:
+{brief}
 Ölçülebilir başarı kriteri: {opp.get('measurable_success_criteria')}
 İlgili mevcut dosyalar ve imzalar:
-{files_ctx or '(ilgili dosya seçilemedi)'}
+{files_ctx}
 
 Şu JSON şemasında, en fazla {MAX_FILES} dosya üret:
 {{"summary": "kısa özet", "files": [{{"path": "göreli/yol.py", "operation": "create|modify",

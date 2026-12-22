@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from .. import net_security as netsec
 from ..engine.core import engine
 from ..ollama_client import OllamaError
 from ..schemas import HealthResponse
@@ -12,7 +13,10 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/")
-async def root() -> dict:
+async def root(request: Request) -> dict:
+    ip = request.client.host if request.client else None
+    if not netsec.is_loopback(ip) and not netsec.verify_token(request.headers.get("X-Device-Token")):
+        return {"service": "local-ai-control-center"}
     return {
         "service": "local-ai-control-center",
         "model": engine.models.get_active(),

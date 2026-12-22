@@ -163,3 +163,42 @@ def test_leaked_bridge_token_is_replaced(tmp_path, monkeypatch):
     (tmp_path / "token").write_text(old)
     assert bridge_auth.get_token() != old
     assert (tmp_path / "token").read_text() == bridge_auth.get_token()
+
+
+@pytest.mark.parametrize("origin,allowed", [
+    ("http://127.0.0.1:8100", True), ("http://192.168.1.77", False), ("http://evil.example", False),
+])
+def test_cors_preflight(origin, allowed):
+    client = TestClient(app, base_url="http://127.0.0.1")
+    r = client.options("/net/pairing-code", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
+    assert (r.headers.get("access-control-allow-origin") == origin) is allowed
+    assert "access-control-allow-credentials" not in r.headers
+
+
+@pytest.mark.parametrize("headers", [
+    {"Referer": "http://evil.example/x"}, {"Sec-Fetch-Site": "cross-site"}, {"Origin": "null"},
+])
+def test_cross_site_mutation_without_origin_rejected(headers):
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.post("/net/pairing-code", headers=headers).status_code == 403
+
+
+def test_security_headers_present_even_on_rejection():
+    r = lan().get("/net/devices")
+    assert r.status_code == 401
+    assert r.headers["x-frame-options"] == "DENY" and r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_oversized_body_rejected(monkeypatch):
+    monkeypatch.setattr(netsec, "MAX_BODY_BYTES", 10)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.post("/net/pair", content=b"x" * 11).status_code == 413
+
+
+def test_anonymous_lan_root_leaks_nothing():
+    assert set(lan().get("/").json()) <= {"service"}
+
+
+@pytest.mark.parametrize("path", ["/bridge/send", "/bridge/to-seo"])
+def test_bridge_relay_is_mac_only(path):
+    assert netsec.mac_only("POST", path, "cihaz")

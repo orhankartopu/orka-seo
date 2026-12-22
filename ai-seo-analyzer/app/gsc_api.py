@@ -21,12 +21,18 @@ import os
 from pathlib import Path
 
 from .config import settings
-from . import importer
+from . import google_oauth, importer
 
 SCOPES = ["https://www.googleapis.com/auth/webmasters.readonly"]
 _ORACLE_DIR = Path(os.getenv("ORACLE_HOME") or (Path.home() / ".oracle"))
 CLIENT_SECRET = _ORACLE_DIR / "gsc_client_secret.json"
 TOKEN_PATH = _ORACLE_DIR / "gsc_token.json"
+MAX_PAGES = 40          # 40 × 25k satır: sonsuz sayfalama engeli
+API_RETRIES = 3         # 429/5xx/kota için üstel beklemeli deneme sınırı
+
+
+class GSCError(RuntimeError):
+    pass
 
 
 def _property() -> str:
@@ -55,28 +61,19 @@ def authorize() -> dict:
     if not CLIENT_SECRET.exists():
         raise FileNotFoundError(
             f"OAuth client secret yok: {CLIENT_SECRET}. Google Cloud'dan 'Desktop app' client indirip buraya koy.")
-    from google_auth_oauthlib.flow import InstalledAppFlow  # type: ignore
-    _ORACLE_DIR.mkdir(parents=True, exist_ok=True)
-    flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
-    creds = flow.run_local_server(port=0)  # localhost loopback; kullanici tarayicida onaylar
-    TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
-    try:
-        os.chmod(TOKEN_PATH, 0o600)
-    except OSError:
-        pass
+    google_oauth.authorize(CLIENT_SECRET, TOKEN_PATH, SCOPES)
     return {"ok": True, "token_saved": str(TOKEN_PATH)}
 
 
+def disconnect() -> dict:
+    """GSC bağlantısını keser: Google'da iptal dener, yerel token'ı siler."""
+    return google_oauth.disconnect(TOKEN_PATH)
+
+
 def _credentials():
-    from google.oauth2.credentials import Credentials  # type: ignore
-    from google.auth.transport.requests import Request  # type: ignore
     if not TOKEN_PATH.exists():
         raise FileNotFoundError("Token yok; once `python -m app.gsc_auth` calistir.")
-    creds = Credentials.from_authorized_user_file(str(TOKEN_PATH), SCOPES)
-    if not creds.valid and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
-    return creds
+    return google_oauth.load_credentials(TOKEN_PATH, SCOPES)
 
 
 def _service():
@@ -92,13 +89,19 @@ def fetch(days: int = 7) -> list[dict]:
     start = end - _dt.timedelta(days=max(1, days))
     out: list[dict] = []
     start_row = 0
-    while True:
+    for _ in range(MAX_PAGES):
         body = {
             "startDate": start.isoformat(), "endDate": end.isoformat(),
             "dimensions": ["date", "query", "page"],
             "rowLimit": 25000, "startRow": start_row,
         }
-        resp = svc.searchanalytics().query(siteUrl=_property(), body=body).execute()
+        try:
+            resp = svc.searchanalytics().query(siteUrl=_property(), body=body).execute(num_retries=API_RETRIES)
+        except Exception as exc:
+            code = getattr(getattr(exc, "resp", None), "status", None)
+            if code == 429:
+                raise GSCError("GSC API kota sınırı aşıldı; daha sonra tekrar deneyin.") from None
+            raise GSCError(f"GSC API hatası ({code or type(exc).__name__}).") from None
         rows = resp.get("rows", [])
         for r in rows:
             k = r.get("keys", [None, None, None])

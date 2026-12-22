@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .config import PROJECT_DIR
+from .redact import clean as _redact
 
 _SHARED = PROJECT_DIR.parent / "shared"
 _DEVICES = _SHARED / ".devices.json"
@@ -30,6 +31,7 @@ _NET_AUDIT = _SHARED / ".net_audit.log"
 
 PAIRING_TTL_SEC = 300
 _PAIR_MAX_PER_MIN = 8
+_NET_LOG_MAX_BYTES = 2 * 1024 * 1024
 _FAIL_LIMIT = 5
 _FAIL_WINDOW_SEC = 600
 _BLOCK_SEC = 900
@@ -96,14 +98,14 @@ def _hash(val: str) -> str:
 
 
 def net_audit(event: str, detail: str = "") -> None:
-    detail = _clean(detail)
+    detail = _redact(detail)
     try:
-        with _NET_AUDIT.open("a", encoding="utf-8") as fh:
+        if _NET_AUDIT.exists() and _NET_AUDIT.stat().st_size >= _NET_LOG_MAX_BYTES:
+            os.replace(_NET_AUDIT, _NET_AUDIT.with_name(_NET_AUDIT.name + ".1"))  # tek eski kopya
+        # 0600 olarak OLUSTUR: sonradan chmod araligi kalmaz
+        fd = os.open(_NET_AUDIT, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as fh:
             fh.write(f"{_now()}\t[lacc]\t{event}\t{detail}\n")
-        try:
-            os.chmod(_NET_AUDIT, 0o600)
-        except OSError:
-            pass
     except OSError:
         pass
 
@@ -245,11 +247,34 @@ def status() -> dict:
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _LAN_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 
-# CORS: yalniz loopback ve RFC1918 adresleri.
-CORS_ORIGIN_REGEX = (
-    r"https?://(127\.0\.0\.1|localhost|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}"
-    r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?"
-)
+# CORS: acik liste. Web panelleri ayni origin'den calisir, mobil CORS kullanmaz.
+# Ek origin gerekiyorsa ORACLE_CORS_ORIGINS="https://a.ornek,https://b.ornek".
+CORS_ORIGINS = [f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (8000, 8100)] + [
+    o.strip() for o in os.getenv("ORACLE_CORS_ORIGINS", "").split(",") if o.strip()
+]
+CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+CORS_HEADERS = ["Content-Type", "X-Device-Token", "X-Bridge-Token"]
+
+MAX_BODY_BYTES = int(os.getenv("ORACLE_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+def body_problem(method: str, headers) -> int | None:
+    """Fazla buyuk (413) ya da boyutu bildirilmeyen (411) govdeyi okumadan reddet."""
+    if method.upper() in _SAFE_METHODS:
+        return None
+    if "chunked" in headers.get("transfer-encoding", "").lower():
+        return 411
+    length = headers.get("content-length", "0")
+    if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+        return 413
+    return None
 
 
 def _hostname(netloc: str) -> str:
@@ -278,12 +303,19 @@ def host_allowed(host: str | None) -> bool:
     return any(addr in net for net in _LAN_NETS)
 
 
-def browser_guard(method: str, host: str | None, origin: str | None) -> str | None:
+def browser_guard(method: str, host: str | None, origin: str | None,
+                  referer: str | None = None, fetch_site: str | None = None) -> str | None:
     """Reddedilecekse neden doner. Origin gondermeyen istemciler (mobil, curl) etkilenmez."""
     if not host_allowed(host):
         return "bad_host"
-    if method.upper() in _SAFE_METHODS or origin is None:
+    if method.upper() in _SAFE_METHODS:
         return None
+    if origin in CORS_ORIGINS:
+        return None
+    if origin is None:
+        if referer is None:
+            return "cross_site" if fetch_site == "cross-site" else None
+        origin = referer
     try:
         name = (urlsplit(origin).hostname or "").lower()
     except ValueError:
@@ -298,6 +330,7 @@ _MAC_ONLY = [
     ("POST", r"/backups/[^/]+/restore"),
     ("POST", r"/oracle/releases/candidates/[^/]+/(approve|execute)"),
     ("POST", r"/oracle/rollback/execute"),
+    ("POST", r"/bridge/(send|to-seo)"),  # kopru anahtariyla istek aktarir
     ("PUT", r"/oracle/autonomy/.+"),
     ("POST", r"/oracle/autonomy/resume"),
     ("POST", r"/oracle/validation/runs/[^/]+/findings/[^/]+/waive"),

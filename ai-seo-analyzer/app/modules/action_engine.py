@@ -19,6 +19,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from .redact import untrusted
 from .. import db
 from .. import repositories as repo
 from . import audit, opportunities, content_performance, notifications
@@ -192,7 +193,7 @@ def _priority(impact: float, urgency: float, confidence: float, effort: float, r
 def _create(source: str, source_id: str, atype: str, title: str, description: str,
             payload: dict, context: dict, prio: dict, risk: str, confidence: float,
             ttl_days: int = 7) -> str | None:
-    dedup_key = hashlib.sha1(f"{payload.get('url','')}|{ACTION_TYPES.get(atype,{}).get('category',atype)}".encode()).hexdigest()[:16]
+    dedup_key = hashlib.sha1(f"{payload.get('url','')}|{ACTION_TYPES.get(atype,{}).get('category',atype)}".encode(), usedforsecurity=False).hexdigest()[:16]
     conn = db.connect()
     try:
         # dedup: aynı url+kategori için açık aksiyon varsa sinyali ekle (kaynaklar korunur)
@@ -367,7 +368,7 @@ async def plan(aid: str) -> dict:
     ctx = {"type": a["type"], "title": a["title"], "description": a["description"],
            "url": a["payload"].get("url"), "context": a.get("context", {})}
     try:
-        meta = await chat_meta(f"Aksiyon bağlamı: {json.dumps(ctx, ensure_ascii=False)[:1200]}", system=sys_prompt)
+        meta = await chat_meta(f"Aksiyon bağlamı:\n{untrusted(json.dumps(ctx, ensure_ascii=False)[:1200], 'aksiyon')}", system=sys_prompt)
         raw = meta.get("output", "") if isinstance(meta, dict) else str(meta)
         plan_obj = _validate_plan(raw)
         if plan_obj:

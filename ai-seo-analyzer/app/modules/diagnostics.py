@@ -61,7 +61,7 @@ def _db_check() -> dict:
         return _chk("database", "infra", "fail", f"integrity_check: {ok}",
                     "Veritabanı bütünlük sorunu.", "Yedekten geri yükleyin (Backup & Recovery).")
     except sqlite3.Error as e:
-        return _chk("database", "infra", "fail", str(e), "Veritabanı açılamadı.", "Yedekten geri yükleyin.")
+        return _chk("database", "infra", "fail", type(e).__name__, "Veritabanı açılamadı.", "Yedekten geri yükleyin.")
 
 
 def _disk_check() -> dict:
