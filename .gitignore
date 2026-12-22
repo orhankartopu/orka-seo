@@ -19,3 +19,11 @@ build/
 **/data/*.db
 **/data/raw/
 backups/
+# Calisma aninda uretilen gizli dosyalar (ASLA commit etme)
+shared/.bridge_token
+shared/.devices.json
+shared/.pairing.json
+shared/.net_audit.log
+shared/.pair_attempts.json
+shared/.devices.lock
+shared/*.tmp

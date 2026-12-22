@@ -9,6 +9,7 @@ surecler / tarayici sayfalari (CSRF) mutasyon yapan kopru uclarini tetikleyemez.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 from pathlib import Path
@@ -19,20 +20,26 @@ from .. import config
 
 _TOKEN_FILE = config.PROJECT_DIR.parent / "shared" / ".bridge_token"
 _cached: str | None = None
+# Herkese acik depoda yayimlanmis eski anahtarin ozeti: bir daha kabul edilmez.
+_LEAKED_SHA256 = "70043b2a0950f42154857bcd79f274b60e2331cfb61ae1aa0dd703b0197b197a"
+
+
+def _usable(value: str) -> bool:
+    return bool(value) and hashlib.sha256(value.encode()).hexdigest() != _LEAKED_SHA256
 
 
 def get_token() -> str:
     global _cached
     if _cached:
         return _cached
-    env = os.getenv("BRIDGE_TOKEN")
-    if env:
-        _cached = env.strip()
+    env = os.getenv("BRIDGE_TOKEN", "").strip()
+    if _usable(env):
+        _cached = env
         return _cached
     try:
         if _TOKEN_FILE.exists():
             val = _TOKEN_FILE.read_text(encoding="utf-8").strip()
-            if val:
+            if _usable(val):
                 _cached = val
                 return _cached
         _TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)

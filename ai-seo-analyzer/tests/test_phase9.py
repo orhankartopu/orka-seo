@@ -12,7 +12,6 @@ def netsec(tmp_path, monkeypatch):
     monkeypatch.setattr(ns, "_DEVICES", tmp_path / "devices.json")
     monkeypatch.setattr(ns, "_PAIRING", tmp_path / "pairing.json")
     monkeypatch.setattr(ns, "_NET_AUDIT", tmp_path / "net_audit.log")
-    ns._PAIR_ATTEMPTS.clear()
     return ns
 
 

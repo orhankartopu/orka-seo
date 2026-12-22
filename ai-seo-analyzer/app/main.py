@@ -156,7 +156,7 @@ app = FastAPI(title="AI SEO Analyzer", version="0.1.0")
 # CORS yalnizca yerel kaynaklar icin (mobil/web komuta merkezi loopback'ten erisir).
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"https?://(127\.0\.0\.1|localhost|(10|172|192)\.[0-9.]+)(:\d+)?",
+    allow_origin_regex=netsec_mod.CORS_ORIGIN_REGEX,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -169,6 +169,10 @@ _PUBLIC_LAN_PATHS = {"/net/status", "/net/pair", "/health", "/"}
 @app.middleware("http")
 async def _lan_guard(request: Request, call_next):
     ip = request.client.host if request.client else None
+    problem = netsec_mod.browser_guard(request.method, request.headers.get("host"), request.headers.get("origin"))
+    if problem:
+        netsec_mod.net_audit("blocked_" + problem, f"{ip} {request.url.path}")
+        return JSONResponse({"detail": "İstek kaynağı reddedildi."}, status_code=403)
     if netsec_mod.is_loopback(ip):
         return await call_next(request)
     if not netsec_mod.lan_mode_active():
@@ -180,7 +184,11 @@ async def _lan_guard(request: Request, call_next):
     path = request.url.path
     if path in _PUBLIC_LAN_PATHS or path.startswith("/static"):
         return await call_next(request)
-    if netsec_mod.verify_token(request.headers.get("X-Device-Token")):
+    device = netsec_mod.verify_token(request.headers.get("X-Device-Token"))
+    if device:
+        if netsec_mod.mac_only(request.method, path, device.get("id", "")):
+            netsec_mod.net_audit("forbidden_for_device", f"{ip} {path}")
+            return JSONResponse({"detail": "Bu işlem yalnız Mac üzerinden yapılabilir."}, status_code=403)
         return await call_next(request)
     netsec_mod.net_audit("auth_failed", f"{ip} {path}")
     return JSONResponse({"detail": "Cihaz doğrulanmadı; önce eşleştirin."}, status_code=401)
